@@ -137,46 +137,49 @@ pub fn MonthlyPage() -> impl IntoView {
             title="Lịch bảo trì tháng"
             description="Tuần theo chuẩn ISO 8601: bắt đầu từ thứ Hai, tính vào tháng chứa ngày thứ Năm của tuần đó."
         >
-            <div class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-slate-900/60 p-1">
+            // Nhãn tháng, nút Đối soát và link Xuất phụ thuộc Resource (tháng hiện tại): bọc Suspense để hydrate khớp
+            <Suspense fallback=|| view! { <div class="h-9 w-64"></div> }>
+                <div class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-slate-900/60 p-1">
+                    <button
+                        type="button"
+                        aria-label="Tháng trước"
+                        class="flex size-8 items-center justify-center rounded-full text-slate-300 transition enabled:hover:bg-white/10 enabled:hover:text-white disabled:opacity-30"
+                        disabled=move || at_start()
+                        on:click=move |_| go(-1)
+                    >
+                        <Icon kind=IconKind::ChevronRight class="size-4 rotate-180" />
+                    </button>
+                    <span class="min-w-28 px-2 text-center text-xs font-medium text-white">{move || month_label()}</span>
+                    <button
+                        type="button"
+                        aria-label="Tháng sau"
+                        class="flex size-8 items-center justify-center rounded-full text-slate-300 transition enabled:hover:bg-white/10 enabled:hover:text-white disabled:opacity-30"
+                        disabled=move || at_end()
+                        on:click=move |_| go(1)
+                    >
+                        <Icon kind=IconKind::ChevronRight class="size-4" />
+                    </button>
+                </div>
+                <Segmented options=MODES selected=mode />
                 <button
                     type="button"
-                    aria-label="Tháng trước"
-                    class="flex size-8 items-center justify-center rounded-full text-slate-300 transition enabled:hover:bg-white/10 enabled:hover:text-white disabled:opacity-30"
-                    disabled=move || at_start()
-                    on:click=move |_| go(-1)
-                >
-                    <Icon kind=IconKind::ChevronRight class="size-4 rotate-180" />
-                </button>
-                <span class="min-w-28 px-2 text-center text-xs font-medium text-white">{move || month_label()}</span>
-                <button
-                    type="button"
-                    aria-label="Tháng sau"
-                    class="flex size-8 items-center justify-center rounded-full text-slate-300 transition enabled:hover:bg-white/10 enabled:hover:text-white disabled:opacity-30"
-                    disabled=move || at_end()
-                    on:click=move |_| go(1)
-                >
-                    <Icon kind=IconKind::ChevronRight class="size-4" />
-                </button>
-            </div>
-            <Segmented options=MODES selected=mode />
-            <button
-                type="button"
-                class="inline-flex h-9 items-center gap-2 rounded-full border border-white/10 px-4 text-xs font-medium text-slate-200 transition hover:bg-white/5"
-                on:click=move |_| {
-                    if shown_month().is_some() {
-                        recon_open.set(true);
+                    class="inline-flex h-9 items-center gap-2 rounded-full border border-white/10 px-4 text-xs font-medium text-slate-200 transition hover:bg-white/5"
+                    on:click=move |_| {
+                        if shown_month().is_some() {
+                            recon_open.set(true);
+                        }
                     }
-                }
-            >
-                <Icon kind=IconKind::Check class="size-4" />
-                            <ExportLinks
-                dataset="monthly"
-                query=Signal::derive(move || {
-                    monthly_query(state.year.get(), shown_month().unwrap_or(1), &filter.get())
-                })
-            />
-                "Đối soát"
-            </button>
+                >
+                    <Icon kind=IconKind::Check class="size-4" />
+                                <ExportLinks
+                    dataset="monthly"
+                    query=Signal::derive(move || {
+                        monthly_query(state.year.get(), shown_month().unwrap_or(1), &filter.get())
+                    })
+                />
+                    "Đối soát"
+                </button>
+            </Suspense>
         </PageHeader>
 
         <div class="space-y-3 rounded-2xl border border-white/10 bg-slate-900/60 p-4">
@@ -246,20 +249,22 @@ pub fn MonthlyPage() -> impl IntoView {
         </div>
 
         <div class="mt-4">
-            {move || match shown_month() {
-                None => view! { <TableSkeleton /> }.into_any(),
-                Some(month) => {
-                    let year = state.year.get();
-                    if mode.get() == 0 {
-                        view! {
-                            <TableView year=year month=month filter=filter edits=edits refresh=refresh can_edit=can_edit() />
+            <Suspense fallback=|| view! { <TableSkeleton /> }>
+                {move || match shown_month() {
+                    None => view! { <TableSkeleton /> }.into_any(),
+                    Some(month) => {
+                        let year = state.year.get();
+                        if mode.get() == 0 {
+                            view! {
+                                <TableView year=year month=month filter=filter edits=edits refresh=refresh can_edit=can_edit() />
+                            }
+                            .into_any()
+                        } else {
+                            view! { <CalendarView year=year month=month filter=filter refresh=refresh /> }.into_any()
                         }
-                        .into_any()
-                    } else {
-                        view! { <CalendarView year=year month=month filter=filter refresh=refresh /> }.into_any()
                     }
-                }
-            }}
+                }}
+            </Suspense>
         </div>
 
         // Thanh lưu: chỉ hiện khi có thay đổi chưa lưu

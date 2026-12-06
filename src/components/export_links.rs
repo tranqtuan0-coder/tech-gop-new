@@ -172,21 +172,29 @@ pub fn ExportPanel() -> impl IntoView {
                 </label>
                 <label class="block" class:hidden=move || dataset.get() < 2>
                     <span class=label_class>"Tháng"</span>
-                    <select
-                        class=select_class
-                        on:change=move |ev| {
-                            if let Ok(m) = event_target_value(&ev).parse::<i32>() {
-                                month_sel.set(Some(m));
+                    // Tháng mặc định lấy từ Resource (tháng hiện tại): bọc cả <select> trong Suspense để hydrate khớp
+                    <Suspense fallback=move || view! { <select disabled class=select_class></select> }>
+                        <select
+                            class=select_class
+                            on:change=move |ev| {
+                                if let Ok(m) = event_target_value(&ev).parse::<i32>() {
+                                    month_sel.set(Some(m));
+                                }
                             }
-                        }
-                    >
-                        {month_options}
-                    </select>
+                        >
+                            {month_options}
+                        </select>
+                    </Suspense>
                 </label>
             </div>
             <p class="mt-3 text-xs text-slate-400">{move || DATASETS[dataset.get().min(DATASETS.len() - 1)].2}</p>
             <div class="mt-4">
-                <DownloadButtons csv=csv xlsx=xlsx large=true />
+                // Link tải phụ thuộc tháng hiện tại (Resource)
+                <Suspense fallback=move || view! {
+                    <DownloadButtons csv=Signal::derive(|| "#".to_string()) xlsx=Signal::derive(|| "#".to_string()) large=true />
+                }>
+                    <DownloadButtons csv=csv xlsx=xlsx large=true />
+                </Suspense>
             </div>
             <p class="mt-3 text-xs text-slate-500">
                 "Khuyến nghị dùng Excel (.xlsx). Bản CSV là UTF-8 có BOM; nếu Excel mở CSV mà dồn tất cả vào một cột, hãy mở bằng Data → From Text/CSV. Mỗi trang dữ liệu (Thiết bị, Kế hoạch năm, Lịch tháng, Thực hiện) cũng có nút xuất theo đúng bộ lọc bạn đang chọn."

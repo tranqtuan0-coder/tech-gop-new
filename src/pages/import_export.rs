@@ -33,19 +33,22 @@ pub fn ImportExportPage() -> impl IntoView {
         />
         <div class="space-y-4">
             <ExportPanel />
-            {move || match user.0.get() {
-                None => view! { <TableSkeleton /> }.into_any(),
-                Some(Ok(Some(u))) if u.is_admin() => view! { <ImportSection /> }.into_any(),
-                _ => view! {
-                    <div class="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center">
-                        <p class="text-sm font-medium text-slate-200">"Chỉ quản trị viên được nhập dữ liệu"</p>
-                        <p class="mt-1 text-sm text-slate-400">
-                            "Nếu bạn cần cập nhật dữ liệu từ file, hãy liên hệ quản trị viên."
-                        </p>
-                    </div>
-                }
-                .into_any(),
-            }}
+            // UserContext là Resource: phải đọc trong Suspense để server và client hydrate khớp nhau
+            <Suspense fallback=|| view! { <TableSkeleton /> }>
+                {move || match user.0.get() {
+                    None => view! { <TableSkeleton /> }.into_any(),
+                    Some(Ok(Some(u))) if u.is_admin() => view! { <ImportSection /> }.into_any(),
+                    _ => view! {
+                        <div class="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center">
+                            <p class="text-sm font-medium text-slate-200">"Chỉ quản trị viên được nhập dữ liệu"</p>
+                            <p class="mt-1 text-sm text-slate-400">
+                                "Nếu bạn cần cập nhật dữ liệu từ file, hãy liên hệ quản trị viên."
+                            </p>
+                        </div>
+                    }
+                    .into_any(),
+                }}
+            </Suspense>
         </div>
     }
 }

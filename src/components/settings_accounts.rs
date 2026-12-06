@@ -452,17 +452,19 @@ pub fn AccountsPanel() -> impl IntoView {
     view! {
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-slate-400">
-                {move || {
-                    accounts.get().and_then(|r| r.ok()).map(|list| {
-                        let total = list.len();
-                        let active = list.iter().filter(|a| a.is_active).count();
-                        let waiting = list.iter().filter(|a| a.must_change_password && a.is_active).count();
-                        let never = list.iter().filter(|a| a.last_login.is_empty() && a.is_active).count();
-                        format!(
-                            "{total} tài khoản · {active} đang hoạt động · {waiting} chờ đổi mật khẩu tạm · {never} chưa từng đăng nhập"
-                        )
-                    })
-                }}
+                <Transition fallback=|| ()>
+                    {move || {
+                        accounts.get().and_then(|r| r.ok()).map(|list| {
+                            let total = list.len();
+                            let active = list.iter().filter(|a| a.is_active).count();
+                            let waiting = list.iter().filter(|a| a.must_change_password && a.is_active).count();
+                            let never = list.iter().filter(|a| a.last_login.is_empty() && a.is_active).count();
+                            format!(
+                                "{total} tài khoản · {active} đang hoạt động · {waiting} chờ đổi mật khẩu tạm · {never} chưa từng đăng nhập"
+                            )
+                        })
+                    }}
+                </Transition>
             </p>
             <button
                 type="button"
