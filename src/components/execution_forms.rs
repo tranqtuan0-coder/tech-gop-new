@@ -2,6 +2,7 @@ use leptos::prelude::*;
 
 use super::modal::Modal;
 use super::toast::Toasts;
+use crate::browser::scroll_into_view;
 use crate::api::execution::{
     bulk_update_execution, save_execution, status_label, AssigneeOption, ExecutionItem,
 };
@@ -27,6 +28,14 @@ fn assignee_options(assignees: Vec<AssigneeOption>, selected: RwSignal<String>) 
             }
         })
         .collect_view()
+}
+
+/// Hiện lỗi trong hộp thoại, cuộn tới nó (hộp dài, lỗi nằm cuối form nên dễ nằm ngoài khung nhìn) và báo thêm bằng toast.
+fn show_error(error: RwSignal<Option<String>>, toasts: Toasts, message: String) {
+    toasts.push(false, message.clone());
+    error.set(Some(message));
+    // Chờ DOM cập nhật (bỏ class "hidden") rồi mới cuộn
+    set_timeout(|| scroll_into_view(".fixed p[role=alert]:not(.hidden)"), std::time::Duration::from_millis(50));
 }
 
 /// Cập nhật kết quả của MỘT lịch tuần.
@@ -57,6 +66,13 @@ pub fn ExecutionEditModal(
         today.clone()
     };
 
+    // Giá trị lúc mở hộp, để phát hiện "không đổi gì"
+    let has_result = !item.raw_status.is_empty();
+    let initial_raw_status = item.raw_status.clone();
+    let initial_actual = item.actual_iso.clone();
+    let initial_assignee = item.assignee_id.clone();
+    let initial_note = item.note.clone();
+
     let status = RwSignal::new(initial_status);
     let date = RwSignal::new(initial_date);
     let assignee = RwSignal::new(item.assignee_id.clone());
@@ -77,8 +93,8 @@ pub fn ExecutionEditModal(
             toasts.push(true, r.message.clone());
             on_saved.run(());
         }
-        Some(Ok(r)) => error.set(Some(r.message)),
-        Some(Err(_)) => error.set(Some("Không kết nối được máy chủ. Vui lòng thử lại.".to_string())),
+        Some(Ok(r)) => show_error(error, toasts, r.message),
+        Some(Err(_)) => show_error(error, toasts, "Không kết nối được máy chủ. Vui lòng thử lại.".to_string()),
         None => {}
     });
 
@@ -93,6 +109,19 @@ pub fn ExecutionEditModal(
             return;
         }
         let date_value = if show_date() { date.get() } else { String::new() };
+        // Không đổi gì so với lúc mở hộp thì báo ngay, khỏi gọi server (chuẩn hoá giống server: ghi chú đã cắt khoảng trắng)
+        let unchanged = if has_result {
+            current == initial_raw_status
+                && date_value.trim() == initial_actual
+                && assignee.get() == initial_assignee
+                && note.get().trim() == initial_note.trim()
+        } else {
+            current == "PLANNED" && assignee.get().is_empty() && note.get().trim().is_empty()
+        };
+        if unchanged {
+            show_error(error, toasts, "Không có thay đổi nào để lưu.".to_string());
+            return;
+        }
         action.dispatch((current, date_value, assignee.get(), note.get()));
     };
 
@@ -204,8 +233,8 @@ pub fn BulkExecutionModal(
             toasts.push(true, r.message.clone());
             on_saved.run(());
         }
-        Some(Ok(r)) => error.set(Some(r.message)),
-        Some(Err(_)) => error.set(Some("Không kết nối được máy chủ. Vui lòng thử lại.".to_string())),
+        Some(Ok(r)) => show_error(error, toasts, r.message),
+        Some(Err(_)) => show_error(error, toasts, "Không kết nối được máy chủ. Vui lòng thử lại.".to_string()),
         None => {}
     });
 

@@ -1,12 +1,13 @@
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, HashedStylesheet, MetaTags, Title};
 use leptos_router::{
-    components::{ParentRoute, Route, Router, Routes},
+    components::{ParentRoute, Route, Router, RoutingProgress, Routes},
     path,
 };
 
 use crate::api::auth::current_user;
 use crate::components::layout::{AppLayout, Frame};
+use crate::components::slow_hint::SlowHint;
 use crate::pages::{
     annual::AnnualPage, change_password::ChangePasswordPage, dashboard::DashboardPage,
     equipment::EquipmentPage, equipment_detail::EquipmentDetailPage, history::HistoryPage,
@@ -47,10 +48,18 @@ pub fn App() -> impl IntoView {
     let user = Resource::new(|| (), |_| current_user());
     provide_context(UserContext(user));
 
+    // Cờ "đang chuyển trang": Router bật khi bắt đầu điều hướng, tắt khi trang mới đã tải xong
+    let (is_routing, set_is_routing) = signal(false);
+
     view! {
         <Title text="Quản lý bảo trì thiết bị"/>
 
-        <Router>
+        <Router set_is_routing>
+            // Thanh tiến trình mảnh ở mép trên + dòng báo khi chờ lâu
+            <div class="route-progress">
+                <RoutingProgress is_routing max_time=std::time::Duration::from_millis(1500) />
+            </div>
+            {move || is_routing.get().then(|| view! { <div class="route-slow"><SlowHint /></div> })}
             // Đường dẫn không khớp route nào (và không phải file tĩnh) -> trang 404 trong khung giao diện
             <Routes fallback=|| view! { <Frame><NotFoundPage /></Frame> }>
                 // Hai trang này không có sidebar/header

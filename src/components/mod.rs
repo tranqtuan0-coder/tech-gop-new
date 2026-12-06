@@ -20,5 +20,6 @@ pub mod nav;
 pub mod page;
 pub mod segmented;
 pub mod settings_accounts;
+pub mod slow_hint;
 pub mod settings_logs;
 pub mod toast;

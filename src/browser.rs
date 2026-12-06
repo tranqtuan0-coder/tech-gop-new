@@ -49,3 +49,52 @@ pub fn read_chosen_file(
         let _ = (ev, on_done);
     }
 }
+
+/// Đánh dấu trang đã hydrate xong (CSS dùng để tắt thanh tải lúc khởi động). Chỉ chạy trên trình duyệt.
+pub fn mark_hydrated() {
+    #[cfg(feature = "hydrate")]
+    {
+        if let Some(root) = leptos::prelude::document().document_element() {
+            let _ = root.set_attribute("data-hydrated", "1");
+        }
+    }
+}
+
+/// Hiện băng "Tải lại trang" cố định ở đáy màn hình sau khi ứng dụng bị panic.
+/// Dùng DOM thuần, không closure Rust (sau panic module WASM không còn chạy được). Không được panic ở đây.
+/// `rel="external"` để bộ định tuyến của Leptos không chặn cú bấm (nếu không link chỉ "chuyển trang" trong ứng dụng đã chết).
+pub fn show_crash_banner() {
+    #[cfg(feature = "hydrate")]
+    {
+        let doc = leptos::prelude::document();
+        if doc.get_element_by_id("crash-banner").is_some() {
+            return;
+        }
+        if let Some(root) = doc.document_element() {
+            let _ = root.set_attribute("data-hydrated", "error");
+        }
+        if let (Ok(el), Some(body)) = (doc.create_element("div"), doc.body()) {
+            let _ = el.set_attribute("id", "crash-banner");
+            let _ = el.set_attribute("class", "crash-banner");
+            let _ = el.set_attribute("role", "alert");
+            el.set_inner_html(
+                "Ứng dụng gặp lỗi hoặc vừa được cập nhật. <a href=\"\" rel=\"external\">Tải lại trang</a>",
+            );
+            let _ = body.append_child(&el);
+        }
+    }
+}
+
+/// Cuộn phần tử đầu tiên khớp `selector` vào khung nhìn (dùng cho thông báo lỗi trong hộp thoại dài).
+pub fn scroll_into_view(selector: &str) {
+    #[cfg(feature = "hydrate")]
+    {
+        if let Ok(Some(el)) = leptos::prelude::document().query_selector(selector) {
+            el.scroll_into_view_with_bool(false);
+        }
+    }
+    #[cfg(not(feature = "hydrate"))]
+    {
+        let _ = selector;
+    }
+}
