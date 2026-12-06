@@ -112,3 +112,5 @@ bin-default-features = false
 lib-features = ["hydrate"]
 lib-default-features = false
 lib-profile-release = "wasm-release"
+# Tên file JS/WASM/CSS có hash theo nội dung: mỗi bản build một tên, trình duyệt không dùng nhầm file cũ
+hash-files = true

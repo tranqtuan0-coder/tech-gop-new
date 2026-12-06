@@ -71,9 +71,47 @@ pub fn csp_policy(dev_websocket: bool) -> String {
     )
 }
 
-/// File tĩnh dùng chung (JS, WASM, CSS): được phép lưu cache. Mọi thứ còn lại là riêng tư.
+/// File tĩnh dùng chung (JS, WASM, CSS): file có hash trong tên được cache lâu,
+/// file khác phải hỏi lại server. Mọi thứ còn lại là riêng tư.
 pub fn is_static_path(path: &str) -> bool {
     path.starts_with("/pkg/") || path == "/favicon.ico" || path == "/event-visual.css"
+}
+
+/// Cache policy for a response, decided from the request path (and status for static files).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CachePolicy {
+    /// `no-store`: pages and private data.
+    Private,
+    /// `no-cache`: static file whose name does not change; the browser must revalidate.
+    Revalidate,
+    /// One year, immutable: file whose name contains a content hash.
+    Immutable,
+}
+
+/// `<name>.<22-char base64url hash>.<ext>` as produced by cargo-leptos `hash-files`.
+pub fn is_hashed_asset_name(file_name: &str) -> bool {
+    let parts: Vec<&str> = file_name.split('.').collect();
+    if parts.len() < 3 {
+        return false;
+    }
+    let hash = parts[parts.len() - 2];
+    hash.len() == 22 && hash.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+pub fn cache_policy(path: &str, status: StatusCode) -> CachePolicy {
+    if !is_static_path(path) {
+        return CachePolicy::Private;
+    }
+    let name = path.rsplit('/').next().unwrap_or("");
+    if path.starts_with("/pkg/")
+        && is_hashed_asset_name(name)
+        && (status.is_success() || status == StatusCode::NOT_MODIFIED)
+    {
+        CachePolicy::Immutable
+    } else {
+        // favicon, event-visual.css, unhashed /pkg files, 404s
+        CachePolicy::Revalidate
+    }
 }
 
 fn origin_host(origin: &str) -> Option<&str> {
@@ -117,7 +155,7 @@ fn set(headers: &mut HeaderMap, name: &'static str, value: &str) {
     }
 }
 
-pub fn apply_headers(headers: &mut HeaderMap, cfg: &SecurityConfig, is_static: bool) {
+pub fn apply_headers(headers: &mut HeaderMap, cfg: &SecurityConfig, policy: CachePolicy) {
     set(headers, "x-content-type-options", "nosniff");
     set(headers, "x-frame-options", "DENY");
     set(headers, "referrer-policy", "same-origin");
@@ -138,12 +176,16 @@ pub fn apply_headers(headers: &mut HeaderMap, cfg: &SecurityConfig, is_static: b
     if cfg.hsts {
         set(headers, "strict-transport-security", "max-age=31536000; includeSubDomains");
     }
-    // Trang và dữ liệu riêng tư không được lưu cache (nút Back sau khi đăng xuất không được hiện lại trang cũ)
-    if !is_static {
-        headers
-            .entry(header::CACHE_CONTROL)
-            .or_insert(HeaderValue::from_static("no-store"));
-    }
+    // Trang và dữ liệu riêng tư không được lưu cache (nút Back sau khi đăng xuất không được hiện lại trang cũ).
+    // Cache-Control do handler đặt sẵn thì giữ nguyên.
+    let value = match policy {
+        CachePolicy::Private => "no-store",
+        CachePolicy::Revalidate => "no-cache",
+        CachePolicy::Immutable => "public, max-age=31536000, immutable",
+    };
+    headers
+        .entry(header::CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static(value));
 }
 
 fn text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -168,12 +210,13 @@ pub async fn security_layer(request: Request, next: Next) -> Response {
     if blocked {
         let mut response =
             (StatusCode::FORBIDDEN, "Yêu cầu bị từ chối: nguồn gốc không hợp lệ.").into_response();
-        apply_headers(response.headers_mut(), cfg, false);
+        apply_headers(response.headers_mut(), cfg, CachePolicy::Private);
         return response;
     }
 
     let mut response = next.run(request).await;
-    apply_headers(response.headers_mut(), cfg, is_static_path(&path));
+    let policy = cache_policy(&path, response.status());
+    apply_headers(response.headers_mut(), cfg, policy);
     response
 }
 
@@ -215,7 +258,7 @@ mod tests {
     #[test]
     fn headers_follow_the_config() {
         let mut h = HeaderMap::new();
-        apply_headers(&mut h, &cfg(true, CspMode::Enforce, false), false);
+        apply_headers(&mut h, &cfg(true, CspMode::Enforce, false), CachePolicy::Private);
         assert_eq!(h["x-content-type-options"], "nosniff");
         assert_eq!(h["x-frame-options"], "DENY");
         assert_eq!(h["cache-control"], "no-store");
@@ -224,13 +267,13 @@ mod tests {
         assert!(h["strict-transport-security"].to_str().unwrap().starts_with("max-age="));
 
         let mut report = HeaderMap::new();
-        apply_headers(&mut report, &cfg(false, CspMode::ReportOnly, true), false);
+        apply_headers(&mut report, &cfg(false, CspMode::ReportOnly, true), CachePolicy::Private);
         assert!(report.contains_key("content-security-policy-report-only"));
         assert!(!report.contains_key("content-security-policy"));
         assert!(!report.contains_key("strict-transport-security"));
 
         let mut off = HeaderMap::new();
-        apply_headers(&mut off, &cfg(false, CspMode::Off, true), false);
+        apply_headers(&mut off, &cfg(false, CspMode::Off, true), CachePolicy::Private);
         assert!(!off.contains_key("content-security-policy"));
         assert!(!off.contains_key("content-security-policy-report-only"));
         assert!(off.contains_key("x-frame-options")); // các tiêu đề khác vẫn luôn có
@@ -239,14 +282,38 @@ mod tests {
     #[test]
     fn static_files_stay_cacheable() {
         let mut h = HeaderMap::new();
-        apply_headers(&mut h, &cfg(false, CspMode::ReportOnly, false), true);
-        assert!(!h.contains_key("cache-control"));
+        apply_headers(&mut h, &cfg(false, CspMode::ReportOnly, false), CachePolicy::Revalidate);
+        assert_eq!(h["cache-control"], "no-cache");
 
         // Cache-Control có sẵn thì không bị ghi đè
         let mut keep = HeaderMap::new();
         keep.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, max-age=5"));
-        apply_headers(&mut keep, &cfg(false, CspMode::Off, false), false);
+        apply_headers(&mut keep, &cfg(false, CspMode::Off, false), CachePolicy::Private);
         assert_eq!(keep["cache-control"], "private, max-age=5");
+    }
+
+    #[test]
+    fn hashed_assets_are_immutable() {
+        assert!(is_hashed_asset_name("maintenance_dashboard.AbCdEfGhIjKlMnOpQrStUv.wasm"));
+        assert!(is_hashed_asset_name("maintenance_dashboard.yZb17FsXXfOLwlSXMr2ZQg.wasm"));
+        assert!(!is_hashed_asset_name("maintenance_dashboard.wasm"));
+        assert!(!is_hashed_asset_name("maintenance_dashboard.css"));
+        assert!(!is_hashed_asset_name("a.short.js"));
+        assert!(!is_hashed_asset_name("x.AbCdEfGhIjKlMnOpQrSt!v.js"));
+
+        let ok = StatusCode::OK;
+        let js = "/pkg/maintenance_dashboard.AbCdEfGhIjKlMnOpQrStUv.js";
+        assert_eq!(cache_policy(js, ok), CachePolicy::Immutable);
+        assert_eq!(cache_policy(js, StatusCode::NOT_MODIFIED), CachePolicy::Immutable);
+        assert_eq!(cache_policy(js, StatusCode::NOT_FOUND), CachePolicy::Revalidate);
+        assert_eq!(cache_policy("/pkg/maintenance_dashboard.wasm", ok), CachePolicy::Revalidate);
+        assert_eq!(cache_policy("/event-visual.css", ok), CachePolicy::Revalidate);
+        assert_eq!(cache_policy("/favicon.ico", ok), CachePolicy::Revalidate);
+        assert_eq!(cache_policy("/equipment", ok), CachePolicy::Private);
+
+        let mut h = HeaderMap::new();
+        apply_headers(&mut h, &cfg(false, CspMode::Off, false), CachePolicy::Immutable);
+        assert_eq!(h["cache-control"], "public, max-age=31536000, immutable");
     }
 
     #[test]

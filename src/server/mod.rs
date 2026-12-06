@@ -1,4 +1,5 @@
 pub mod annual;
+pub mod assets;
 pub mod auth;
 pub mod db;
 pub mod equipment;
