@@ -43,10 +43,12 @@ fn Protected(#[prop(optional)] admin: bool, children: ChildrenFn) -> impl IntoVi
                             owner
                                 .with(|| {
                                     view! {
-                                        <AppHeader/>
-                                        <div class="event-visual">
-                                            <div class="page">
-                                                <p class="error">"Bạn không có quyền truy cập trang này."</p>
+                                        <div class="flex min-h-screen flex-col">
+                                            <AppHeader/>
+                                            <div class="event-visual">
+                                                <div class="page">
+                                                    <p class="error">"Bạn không có quyền truy cập trang này."</p>
+                                                </div>
                                             </div>
                                         </div>
                                     }
@@ -59,9 +61,11 @@ fn Protected(#[prop(optional)] admin: bool, children: ChildrenFn) -> impl IntoVi
                                     // Các trang con đọc quyền admin qua use_context::<UserInfo>().
                                     provide_context(u.clone());
                                     view! {
-                                        <AppHeader/>
-                                        <div class="event-visual">
-                                            <div class="page">{children()}</div>
+                                        <div class="flex min-h-screen flex-col">
+                                            <AppHeader/>
+                                            <div class="event-visual">
+                                                <div class="page">{children()}</div>
+                                            </div>
                                         </div>
                                     }
                                         .into_any()
