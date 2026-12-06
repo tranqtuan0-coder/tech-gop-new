@@ -1,41 +1,77 @@
-use super::icons::IconKind;
-
-pub struct NavItem {
+/// A main menu entry (top row under the header).
+pub struct Section {
     pub label: &'static str,
     pub href: &'static str,
-    pub icon: IconKind,
+    pub admin_only: bool,
 }
 
-pub const NAV_ITEMS: [NavItem; 8] = [
-    NavItem { label: "Trang chủ", href: "/", icon: IconKind::Home },
-    NavItem { label: "Tổng quan", href: "/dashboard", icon: IconKind::Dashboard },
-    NavItem { label: "Quản lý thiết bị", href: "/equipment", icon: IconKind::Equipment },
-    NavItem { label: "Kế hoạch năm", href: "/maintenance/annual", icon: IconKind::CalendarYear },
-    NavItem { label: "Lịch tháng", href: "/maintenance/monthly", icon: IconKind::CalendarMonth },
-    NavItem { label: "Lịch sử bảo trì", href: "/maintenance/history", icon: IconKind::History },
-    NavItem { label: "Nhập / Xuất", href: "/import-export", icon: IconKind::ImportExport },
-    NavItem { label: "Cài đặt", href: "/settings", icon: IconKind::Settings },
+/// Main menu. Edit labels here; do not change `href`.
+pub const SECTIONS: [Section; 5] = [
+    Section { label: "TRANG CHỦ", href: "/", admin_only: false },
+    Section { label: "BẢO TRÌ", href: "/dashboard", admin_only: false },
+    Section { label: "LỊCH", href: "/events", admin_only: false },
+    Section { label: "BANQUET", href: "/events/banquet", admin_only: false },
+    Section { label: "QUẢN TRỊ", href: "/events/admin", admin_only: true },
 ];
 
-pub struct TabItem {
+pub struct SubItem {
     pub label: &'static str,
     pub href: &'static str,
 }
 
-/// Các tab nổi ở đáy màn hình, chỉ hiện ở nhóm Bảo trì.
-pub const MAINTENANCE_TABS: [TabItem; 3] = [
-    TabItem { label: "Kế hoạch năm", href: "/maintenance/annual" },
-    TabItem { label: "Lịch tháng", href: "/maintenance/monthly" },
-    TabItem { label: "Lịch sử", href: "/maintenance/history" },
+/// Sub menu shown under BẢO TRÌ.
+pub const MAINTENANCE_SUB: [SubItem; 6] = [
+    SubItem { label: "Tổng quan", href: "/dashboard" },
+    SubItem { label: "Thiết bị", href: "/equipment" },
+    SubItem { label: "Kế hoạch năm", href: "/maintenance/annual" },
+    SubItem { label: "Lịch tháng", href: "/maintenance/monthly" },
+    SubItem { label: "Lịch sử", href: "/maintenance/history" },
+    SubItem { label: "Nhập / Xuất", href: "/import-export" },
 ];
+
+/// Sub menu shown under QUẢN TRỊ (admins only).
+pub const ADMIN_SUB: [SubItem; 2] = [
+    SubItem { label: "Quét mail", href: "/events/admin" },
+    SubItem { label: "Tài khoản & nhật ký", href: "/settings" },
+];
+
+/// Index into `SECTIONS` of the area a path belongs to (None for /login etc.).
+pub fn active_section(path: &str) -> Option<usize> {
+    let p = path.trim_end_matches('/');
+    let p = if p.is_empty() { "/" } else { p };
+    if p == "/" {
+        return Some(0);
+    }
+    if is_active(p, "/events/banquet") {
+        return Some(3);
+    }
+    if is_active(p, "/events/admin") || is_active(p, "/settings") {
+        return Some(4);
+    }
+    if is_active(p, "/events") {
+        return Some(2);
+    }
+    if ["/dashboard", "/equipment", "/maintenance", "/import-export"]
+        .iter()
+        .any(|h| is_active(p, h))
+    {
+        return Some(1);
+    }
+    None
+}
+
+/// Sub menu entries for a section index (empty when the section has none).
+pub fn sub_items(section: Option<usize>) -> &'static [SubItem] {
+    match section {
+        Some(1) => &MAINTENANCE_SUB,
+        Some(4) => &ADMIN_SUB,
+        _ => &[],
+    }
+}
 
 /// Mục nào đang được chọn: đúng đường dẫn, hoặc là trang con (ví dụ /equipment/ABC).
 pub fn is_active(current: &str, href: &str) -> bool {
     current == href || current.starts_with(&format!("{href}/"))
-}
-
-pub fn is_maintenance(path: &str) -> bool {
-    path.starts_with("/maintenance")
 }
 
 /// Chuỗi breadcrumb cho từng đường dẫn.
@@ -61,10 +97,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn home_item_is_first_and_only_active_on_root() {
-        assert_eq!(NAV_ITEMS[0].href, "/");
-        assert!(is_active("/", "/"));
-        assert!(!is_active("/dashboard", "/"));
-        assert!(!is_active("/events", "/"));
+    fn active_section_by_path() {
+        assert_eq!(active_section("/"), Some(0));
+        for p in ["/dashboard", "/dashboard/", "/equipment", "/equipment/A01", "/maintenance/annual", "/import-export"] {
+            assert_eq!(active_section(p), Some(1), "{p}");
+        }
+        for p in ["/events", "/events/12", "/events/12/stage"] {
+            assert_eq!(active_section(p), Some(2), "{p}");
+        }
+        assert_eq!(active_section("/events/banquet"), Some(3));
+        assert_eq!(active_section("/events/admin"), Some(4));
+        assert_eq!(active_section("/settings"), Some(4));
+        for p in ["/login", "/change-password", "/xyz"] {
+            assert_eq!(active_section(p), None, "{p}");
+        }
+    }
+
+    #[test]
+    fn sub_menus() {
+        assert_eq!(sub_items(Some(1)).len(), 6);
+        assert_eq!(sub_items(Some(4)).len(), 2);
+        for i in [Some(0), Some(2), Some(3), None] {
+            assert!(sub_items(i).is_empty());
+        }
+        assert!(SECTIONS[4].admin_only);
+        assert!(!SECTIONS[0].admin_only);
     }
 }
