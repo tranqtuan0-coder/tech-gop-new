@@ -110,7 +110,7 @@ fn Header(user: UserInfo) -> impl IntoView {
     });
     view! {
         <header class="topbar">
-            <A href="/events" attr:class="brand">
+            <A href="/" attr:class="brand">
                 <span class="brand-mark">"◢◤"</span>
                 "EVENT"
                 <span class="slash">"//"</span>

@@ -2,6 +2,7 @@ use leptos::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum IconKind {
+    Home,
     Dashboard,
     Equipment,
     CalendarYear,
@@ -25,6 +26,7 @@ impl IconKind {
     /// Dữ liệu đường vẽ SVG (lưới 24x24, nét 2px).
     pub fn path(self) -> &'static str {
         match self {
+            IconKind::Home => "M3 11l9-8 9 8 M5 9v12h14V9 M10 21v-6h4v6",
             IconKind::Dashboard => "M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z",
             IconKind::Equipment => "M21 8l-9-5-9 5v8l9 5 9-5z M3 8l9 5 9-5 M12 13v8",
             IconKind::CalendarYear => "M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4",
