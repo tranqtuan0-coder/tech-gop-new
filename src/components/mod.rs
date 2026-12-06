@@ -1,9 +1,9 @@
+pub mod app_header;
 pub mod annual_grid;
 pub mod auth_shell;
 pub mod breadcrumb;
 pub mod cards;
 pub mod charts;
-pub mod dock;
 pub mod equipment_form;
 pub mod equipment_table;
 pub mod execution_forms;
@@ -21,7 +21,4 @@ pub mod page;
 pub mod segmented;
 pub mod settings_accounts;
 pub mod settings_logs;
-pub mod tabbar;
 pub mod toast;
-pub mod topbar;
-pub mod user_menu;

@@ -1,30 +1,9 @@
+use crate::components::app_header::AppHeader;
 use crate::event_visual::api::*;
 use leptos::form::ActionForm;
 use leptos::prelude::*;
 use leptos_router::components::{Redirect, A};
 use leptos_router::hooks::{use_params_map, use_query_map};
-
-/// Giao diện mặc định là sáng. Chạy trong <head> để trang tối không bị nháy sáng khi tải.
-pub const THEME_JS: &str = r#"
-try { var applyTheme = function () { var root = document.querySelector('.event-visual'); if (root && localStorage.getItem('event-theme') === 'dark') root.dataset.theme = 'dark'; }; document.addEventListener('DOMContentLoaded', function () { applyTheme(); new MutationObserver(applyTheme).observe(document.body, { childList: true, subtree: true }); }); } catch (e) {}
-document.addEventListener('click', function (e) {
-  if (!e.target.closest('.theme-toggle')) return;
-  var d = document.querySelector('.event-visual'); if (!d) return; var dark = d.dataset.theme !== 'dark';
-  if (dark) d.dataset.theme = 'dark'; else delete d.dataset.theme;
-  try { localStorage.setItem('event-theme', dark ? 'dark' : 'light') } catch (e) {}
-});
-"#;
-
-#[component]
-fn ThemeToggle() -> impl IntoView {
-    // Chữ trên nút do CSS chọn theo data-theme.
-    view! {
-        <button type="button" class="btn ghost theme-toggle" aria-label="Đổi giao diện sáng/tối">
-            <span class="to-dark">"☾ TỐI"</span>
-            <span class="to-light">"☀ SÁNG"</span>
-        </button>
-    }
-}
 
 fn err_text(e: &ServerFnError) -> String {
     match e {
@@ -64,10 +43,12 @@ fn Protected(#[prop(optional)] admin: bool, children: ChildrenFn) -> impl IntoVi
                             owner
                                 .with(|| {
                                     view! {
-                                        <div class="event-visual">
-                                            <Header user=u/>
-                                            <div class="page">
-                                                <p class="error">"Bạn không có quyền truy cập trang này."</p>
+                                        <div class="flex min-h-screen flex-col">
+                                            <AppHeader/>
+                                            <div class="event-visual">
+                                                <div class="page">
+                                                    <p class="error">"Bạn không có quyền truy cập trang này."</p>
+                                                </div>
                                             </div>
                                         </div>
                                     }
@@ -80,9 +61,11 @@ fn Protected(#[prop(optional)] admin: bool, children: ChildrenFn) -> impl IntoVi
                                     // Các trang con đọc quyền admin qua use_context::<UserInfo>().
                                     provide_context(u.clone());
                                     view! {
-                                        <div class="event-visual">
-                                            <Header user=u/>
-                                            <div class="page">{children()}</div>
+                                        <div class="flex min-h-screen flex-col">
+                                            <AppHeader/>
+                                            <div class="event-visual">
+                                                <div class="page">{children()}</div>
+                                            </div>
                                         </div>
                                     }
                                         .into_any()
@@ -96,41 +79,6 @@ fn Protected(#[prop(optional)] admin: bool, children: ChildrenFn) -> impl IntoVi
                 })
             }}
         </Suspense>
-    }
-}
-
-#[component]
-fn Header(user: UserInfo) -> impl IntoView {
-    let logout = Action::new(|_: &()| async move { crate::api::auth::logout().await });
-    let logout_value = logout.value();
-    Effect::new(move |_| {
-        if matches!(logout_value.get(), Some(Ok(()))) {
-            crate::browser::hard_navigate("/login");
-        }
-    });
-    view! {
-        <header class="topbar">
-            <A href="/" attr:class="brand">
-                <span class="brand-mark">"◢◤"</span>
-                "EVENT"
-                <span class="slash">"//"</span>
-                "VISUAL"
-            </A>
-            <nav>
-            // Thêm các trang mới vào đây. ví dụ Lịch bảo trì...// thêm trang mới là LỊCH BẢO TRÌ. mỗi lần thêm trang là phải thêm #[component]
-                <A href="/dashboard">"BẢO TRÌ"</A>
-                <A href="/events">"LỊCH"</A>
-                <A href="/events/banquet">"BANQUET"</A>
-                {user.is_admin.then(|| view! { <A href="/events/admin">"QUẢN TRỊ"</A> })}
-            </nav>
-            <div class="who">
-                <ThemeToggle/>
-                <span class="user-tag">{user.username.clone()}</span>
-                <button type="button" class="btn ghost" on:click=move |_| { logout.dispatch(()); }>
-                    "THOÁT"
-                </button>
-            </div>
-        </header>
     }
 }
 

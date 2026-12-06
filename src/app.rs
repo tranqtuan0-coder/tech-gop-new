@@ -29,7 +29,6 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin=""/>
                 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap"/>
                 <link rel="stylesheet" href="/event-visual.css"/>
-                <script inner_html=crate::event_visual::app::THEME_JS></script>
             </head>
             <body>
                 <App/>
