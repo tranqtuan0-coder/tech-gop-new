@@ -184,26 +184,29 @@ pub fn EquipmentPage() -> impl IntoView {
             </Transition>
         </div>
 
-        {move || {
-            create_open.get().then(|| {
-                let groups = options.get().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default();
-                let initial = EquipmentInput {
-                    frequency_label: "6 tháng".to_string(),
-                    ..Default::default()
-                };
-                view! {
-                    <EquipmentFormModal
-                        mode=FormMode::Create
-                        initial=initial
-                        groups=groups
-                        on_close=Callback::new(move |_| create_open.set(false))
-                        on_saved=Callback::new(move |code: String| {
-                            create_open.set(false);
-                            created.set(Some(code));
-                        })
-                    />
-                }
-            })
-        }}
+        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
+        <Suspense fallback=|| ()>
+            {move || {
+                create_open.get().then(|| {
+                    let groups = options.get_untracked().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default();
+                    let initial = EquipmentInput {
+                        frequency_label: "6 tháng".to_string(),
+                        ..Default::default()
+                    };
+                    view! {
+                        <EquipmentFormModal
+                            mode=FormMode::Create
+                            initial=initial
+                            groups=groups
+                            on_close=Callback::new(move |_| create_open.set(false))
+                            on_saved=Callback::new(move |code: String| {
+                                create_open.set(false);
+                                created.set(Some(code));
+                            })
+                        />
+                    }
+                })
+            }}
+        </Suspense>
     }
 }

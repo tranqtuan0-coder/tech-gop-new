@@ -275,54 +275,60 @@ pub fn HistoryPage() -> impl IntoView {
         }}
         </Suspense>
 
-        {move || {
-            editing.get().map(|item| {
-                let people = assignees.get_untracked().and_then(|r| r.ok()).unwrap_or_default();
-                let today = rows.get_untracked().and_then(|r| r.ok()).map(|d| d.today).unwrap_or_default();
-                view! {
-                    <ExecutionEditModal
-                        item=item
-                        today=today
-                        assignees=people
-                        on_close=Callback::new(move |_| editing.set(None))
-                        on_saved=Callback::new(move |_| {
-                            editing.set(None);
-                            refresh.update(|n| *n += 1);
-                        })
-                    />
-                }
-            })
-        }}
+        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
+        <Suspense fallback=|| ()>
+            {move || {
+                editing.get().map(|item| {
+                    let people = assignees.get_untracked().and_then(|r| r.ok()).unwrap_or_default();
+                    let today = rows.get_untracked().and_then(|r| r.ok()).map(|d| d.today).unwrap_or_default();
+                    view! {
+                        <ExecutionEditModal
+                            item=item
+                            today=today
+                            assignees=people
+                            on_close=Callback::new(move |_| editing.set(None))
+                            on_saved=Callback::new(move |_| {
+                                editing.set(None);
+                                refresh.update(|n| *n += 1);
+                            })
+                        />
+                    }
+                })
+            }}
+        </Suspense>
 
-        {move || {
-            bulk_open.get().then(|| {
-                let list: Vec<BulkItem> = selected.with_untracked(|s| {
-                    let mut v: Vec<BulkItem> = s
-                        .iter()
-                        .map(|(id, version)| BulkItem { schedule_id: id.clone(), version: *version })
-                        .collect();
-                    v.sort_by(|a, b| a.schedule_id.cmp(&b.schedule_id));
-                    v
-                });
-                let count = list.len();
-                let encoded = encode_bulk_items(&list);
-                let people = assignees.get_untracked().and_then(|r| r.ok()).unwrap_or_default();
-                let today = rows.get_untracked().and_then(|r| r.ok()).map(|d| d.today).unwrap_or_default();
-                view! {
-                    <BulkExecutionModal
-                        count=count
-                        items=encoded
-                        today=today
-                        assignees=people
-                        on_close=Callback::new(move |_| bulk_open.set(false))
-                        on_saved=Callback::new(move |_| {
-                            bulk_open.set(false);
-                            selected.set(HashMap::new());
-                            refresh.update(|n| *n += 1);
-                        })
-                    />
-                }
-            })
-        }}
+        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
+        <Suspense fallback=|| ()>
+            {move || {
+                bulk_open.get().then(|| {
+                    let list: Vec<BulkItem> = selected.with_untracked(|s| {
+                        let mut v: Vec<BulkItem> = s
+                            .iter()
+                            .map(|(id, version)| BulkItem { schedule_id: id.clone(), version: *version })
+                            .collect();
+                        v.sort_by(|a, b| a.schedule_id.cmp(&b.schedule_id));
+                        v
+                    });
+                    let count = list.len();
+                    let encoded = encode_bulk_items(&list);
+                    let people = assignees.get_untracked().and_then(|r| r.ok()).unwrap_or_default();
+                    let today = rows.get_untracked().and_then(|r| r.ok()).map(|d| d.today).unwrap_or_default();
+                    view! {
+                        <BulkExecutionModal
+                            count=count
+                            items=encoded
+                            today=today
+                            assignees=people
+                            on_close=Callback::new(move |_| bulk_open.set(false))
+                            on_saved=Callback::new(move |_| {
+                                bulk_open.set(false);
+                                selected.set(HashMap::new());
+                                refresh.update(|n| *n += 1);
+                            })
+                        />
+                    }
+                })
+            }}
+        </Suspense>
     }
 }

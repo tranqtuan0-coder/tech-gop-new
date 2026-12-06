@@ -298,25 +298,28 @@ fn DetailBody(
             </ChartCard>
         </div>
 
-        {move || {
-            edit_open.get().then(|| {
-                let groups = options.get().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default();
-                let mode = FormMode::Edit { id: edit_id.clone(), version };
-                let initial = edit_initial.clone();
-                view! {
-                    <EquipmentFormModal
-                        mode=mode
-                        initial=initial
-                        groups=groups
-                        on_close=Callback::new(move |_| edit_open.set(false))
-                        on_saved=Callback::new(move |_code: String| {
-                            edit_open.set(false);
-                            refresh.update(|n| *n += 1);
-                        })
-                    />
-                }
-            })
-        }}
+        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
+        <Suspense fallback=|| ()>
+            {move || {
+                edit_open.get().then(|| {
+                    let groups = options.get_untracked().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default();
+                    let mode = FormMode::Edit { id: edit_id.clone(), version };
+                    let initial = edit_initial.clone();
+                    view! {
+                        <EquipmentFormModal
+                            mode=mode
+                            initial=initial
+                            groups=groups
+                            on_close=Callback::new(move |_| edit_open.set(false))
+                            on_saved=Callback::new(move |_code: String| {
+                                edit_open.set(false);
+                                refresh.update(|n| *n += 1);
+                            })
+                        />
+                    }
+                })
+            }}
+        </Suspense>
 
         {move || {
             hide_open.get().then(|| {

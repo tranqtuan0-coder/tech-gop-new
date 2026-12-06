@@ -299,78 +299,84 @@ pub fn MonthlyPage() -> impl IntoView {
         }}
 
         // Hộp thoại xác nhận trước khi ghi
-        {move || {
-            confirm_open.get().then(|| {
-                let (devices, added, removed) = edits.with(change_counts);
-                let year = state.year.get_untracked();
-                let month = shown_month().unwrap_or(0);
-                let mut lines: Vec<String> = edits.with(|e| {
-                    let mut list: Vec<&DeviceEdit> = e.values().collect();
-                    list.sort_by(|a, b| a.code.cmp(&b.code));
-                    list.into_iter().map(describe_week_edit).collect()
-                });
-                let hidden = lines.len().saturating_sub(10);
-                lines.truncate(10);
-                let items = lines
-                    .into_iter()
-                    .map(|l| view! { <li class="py-1.5 font-mono text-xs text-slate-300">{l}</li> })
-                    .collect_view();
+        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
+        <Suspense fallback=|| ()>
+            {move || {
+                confirm_open.get().then(|| {
+                    let (devices, added, removed) = edits.with(change_counts);
+                    let year = state.year.get_untracked();
+                    let month = shown_month().unwrap_or(0);
+                    let mut lines: Vec<String> = edits.with(|e| {
+                        let mut list: Vec<&DeviceEdit> = e.values().collect();
+                        list.sort_by(|a, b| a.code.cmp(&b.code));
+                        list.into_iter().map(describe_week_edit).collect()
+                    });
+                    let hidden = lines.len().saturating_sub(10);
+                    lines.truncate(10);
+                    let items = lines
+                        .into_iter()
+                        .map(|l| view! { <li class="py-1.5 font-mono text-xs text-slate-300">{l}</li> })
+                        .collect_view();
 
-                view! {
-                    <Modal
-                        title=format!("Lưu lịch tuần tháng {month}/{year}?")
-                        on_close=Callback::new(move |_| confirm_open.set(false))
-                    >
-                        <p class="text-sm text-slate-300">
-                            {format!("Sẽ lưu thay đổi của {devices} thiết bị: thêm {added} và bỏ {removed} lịch tuần.")}
-                        </p>
-                        <ul class="mt-3 max-h-56 divide-y divide-white/5 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.02] px-3">
-                            {items}
-                        </ul>
-                        {(hidden > 0).then(|| view! {
-                            <p class="mt-2 text-xs text-slate-500">{format!("… và {hidden} thiết bị khác")}</p>
-                        })}
-                        <p
-                            class="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 px-3.5 py-2.5 text-sm text-rose-200"
-                            class:hidden=move || save_error.get().is_none()
-                            role="alert"
+                    view! {
+                        <Modal
+                            title=format!("Lưu lịch tuần tháng {month}/{year}?")
+                            on_close=Callback::new(move |_| confirm_open.set(false))
                         >
-                            {move || save_error.get()}
-                        </p>
-                        <div class="mt-6 flex justify-end gap-2">
-                            <button
-                                type="button"
-                                class="h-10 rounded-xl border border-white/10 px-4 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white"
-                                on:click=move |_| confirm_open.set(false)
+                            <p class="text-sm text-slate-300">
+                                {format!("Sẽ lưu thay đổi của {devices} thiết bị: thêm {added} và bỏ {removed} lịch tuần.")}
+                            </p>
+                            <ul class="mt-3 max-h-56 divide-y divide-white/5 overflow-y-auto rounded-xl border border-white/10 bg-white/[0.02] px-3">
+                                {items}
+                            </ul>
+                            {(hidden > 0).then(|| view! {
+                                <p class="mt-2 text-xs text-slate-500">{format!("… và {hidden} thiết bị khác")}</p>
+                            })}
+                            <p
+                                class="mt-4 rounded-xl border border-rose-400/30 bg-rose-400/10 px-3.5 py-2.5 text-sm text-rose-200"
+                                class:hidden=move || save_error.get().is_none()
+                                role="alert"
                             >
-                                "Quay lại"
-                            </button>
-                            <button
-                                type="button"
-                                class="h-10 rounded-xl bg-cyan-400 px-5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
-                                disabled=move || saving.get()
-                                on:click=move |_| {
-                                    let encoded = edits.with_untracked(|e| encode_week_changes(&to_week_changes(e)));
-                                    save_action.dispatch(encoded);
-                                }
-                            >
-                                {move || if saving.get() { "Đang lưu..." } else { "Xác nhận lưu" }}
-                            </button>
-                        </div>
-                    </Modal>
-                }
-            })
-        }}
+                                {move || save_error.get()}
+                            </p>
+                            <div class="mt-6 flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    class="h-10 rounded-xl border border-white/10 px-4 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white"
+                                    on:click=move |_| confirm_open.set(false)
+                                >
+                                    "Quay lại"
+                                </button>
+                                <button
+                                    type="button"
+                                    class="h-10 rounded-xl bg-cyan-400 px-5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60"
+                                    disabled=move || saving.get()
+                                    on:click=move |_| {
+                                        let encoded = edits.with_untracked(|e| encode_week_changes(&to_week_changes(e)));
+                                        save_action.dispatch(encoded);
+                                    }
+                                >
+                                    {move || if saving.get() { "Đang lưu..." } else { "Xác nhận lưu" }}
+                                </button>
+                            </div>
+                        </Modal>
+                    }
+                })
+            }}
+        </Suspense>
 
-        {move || {
-            recon_open.get().then(|| {
-                let year = state.year.get_untracked();
-                let month = shown_month().unwrap_or(1);
-                view! {
-                    <ReconcileModal year=year month=month on_close=Callback::new(move |_| recon_open.set(false)) />
-                }
-            })
-        }}
+        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
+        <Suspense fallback=|| ()>
+            {move || {
+                recon_open.get().then(|| {
+                    let year = state.year.get_untracked();
+                    let month = shown_month().unwrap_or(1);
+                    view! {
+                        <ReconcileModal year=year month=month on_close=Callback::new(move |_| recon_open.set(false)) />
+                    }
+                })
+            }}
+        </Suspense>
     }
 }
 
