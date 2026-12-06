@@ -248,9 +248,10 @@ pub fn HistoryPage() -> impl IntoView {
         </div>
 
         // Thanh cập nhật hàng loạt: chỉ hiện khi có lịch được chọn
+        <Suspense fallback=|| ()>
         {move || {
             let count = selected.with(|s| s.len());
-            (can_edit() && count > 0).then(|| view! {
+            (count > 0 && can_edit()).then(|| view! {
                 <div class="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/30 bg-slate-900/95 px-5 py-3 shadow-2xl backdrop-blur-xl">
                     <p class="text-sm text-cyan-100">{format!("Đã chọn {count} lịch")}</p>
                     <div class="flex gap-2">
@@ -272,6 +273,7 @@ pub fn HistoryPage() -> impl IntoView {
                 </div>
             })
         }}
+        </Suspense>
 
         {move || {
             editing.get().map(|item| {

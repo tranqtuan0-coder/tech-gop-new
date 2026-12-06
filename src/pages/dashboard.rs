@@ -27,15 +27,17 @@ pub fn DashboardPage() -> impl IntoView {
             .unwrap_or(0)
     };
 
-    let month_options = (1..=12)
-        .map(|m| {
-            view! {
-                <option class="bg-slate-900" value=m.to_string() selected=move || shown_month() == m>
-                    {format!("Tháng {m}")}
-                </option>
-            }
-        })
-        .collect_view();
+    let month_options = move || {
+        (1..=12)
+            .map(|m| {
+                view! {
+                    <option class="bg-slate-900" value=m.to_string() selected=move || shown_month() == m>
+                        {format!("Tháng {m}")}
+                    </option>
+                }
+            })
+            .collect_view()
+    };
 
     let on_month_change = move |ev: leptos::ev::Event| {
         if let Ok(m) = event_target_value(&ev).parse::<i32>() {
@@ -48,13 +50,22 @@ pub fn DashboardPage() -> impl IntoView {
             title="Tổng quan"
             description="Tình trạng bảo trì thiết bị theo năm và tháng được chọn"
         >
-            <select
-                class="h-9 rounded-full border border-white/10 bg-slate-900/60 px-4 text-xs font-medium text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                aria-label="Chọn tháng"
-                on:change=on_month_change
-            >
-                {month_options}
-            </select>
+            // Ô chọn tháng phụ thuộc Resource (tháng do server trả về): bọc cả <select> trong Suspense
+            <Suspense fallback=|| view! {
+                <select
+                    disabled
+                    class="h-9 rounded-full border border-white/10 bg-slate-900/60 px-4 text-xs font-medium text-slate-100"
+                    aria-label="Chọn tháng"
+                ></select>
+            }>
+                <select
+                    class="h-9 rounded-full border border-white/10 bg-slate-900/60 px-4 text-xs font-medium text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
+                    aria-label="Chọn tháng"
+                    on:change=on_month_change
+                >
+                    {month_options}
+                </select>
+            </Suspense>
             <a
                 href="/import-export"
                 class="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-xs font-medium text-slate-900 transition hover:bg-slate-200"

@@ -104,24 +104,27 @@ pub fn AnnualPage() -> impl IntoView {
             description="Bấm vào ô tháng để bật hoặc tắt. Thay đổi chỉ được ghi khi bạn bấm Lưu."
         >
         <ExportLinks dataset="annual" query=Signal::derive(move || annual_query(state.year.get(), &filter.get())) />
-            {move || {
-                can_edit().then(|| view! {
-                    <button
-                        type="button"
-                        class="inline-flex h-9 items-center gap-2 rounded-full border border-white/10 px-4 text-xs font-medium text-slate-200 transition hover:bg-white/5"
-                        on:click=move |_| {
-                            if edits.with_untracked(|e| !e.is_empty()) {
-                                toasts.push(false, "Hãy lưu hoặc hủy các thay đổi hiện tại trước khi tạo kế hoạch từ năm trước.");
-                            } else {
-                                copy_open.set(true);
+            // Phụ thuộc UserContext (Resource) nên phải nằm trong Suspense để server và client hydrate khớp nhau
+            <Suspense fallback=|| ()>
+                {move || {
+                    can_edit().then(|| view! {
+                        <button
+                            type="button"
+                            class="inline-flex h-9 items-center gap-2 rounded-full border border-white/10 px-4 text-xs font-medium text-slate-200 transition hover:bg-white/5"
+                            on:click=move |_| {
+                                if edits.with_untracked(|e| !e.is_empty()) {
+                                    toasts.push(false, "Hãy lưu hoặc hủy các thay đổi hiện tại trước khi tạo kế hoạch từ năm trước.");
+                                } else {
+                                    copy_open.set(true);
+                                }
                             }
-                        }
-                    >
-                        <Icon kind=IconKind::CalendarYear class="size-4" />
-                        {move || format!("Tạo từ năm {}", state.year.get() - 1)}
-                    </button>
-                })
-            }}
+                        >
+                            <Icon kind=IconKind::CalendarYear class="size-4" />
+                            {move || format!("Tạo từ năm {}", state.year.get() - 1)}
+                        </button>
+                    })
+                }}
+            </Suspense>
         </PageHeader>
 
         <div class="space-y-3 rounded-2xl border border-white/10 bg-slate-900/60 p-4">

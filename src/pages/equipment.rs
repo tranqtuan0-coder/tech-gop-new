@@ -151,18 +151,21 @@ pub fn EquipmentPage() -> impl IntoView {
             description="Tìm kiếm, lọc, thêm và chỉnh sửa thiết bị bảo trì"
         >            
         <ExportLinks dataset="equipment" query=Signal::derive(move || equipment_query(&filter.get())) />
-            {move || {
-                can_edit().then(|| view! {
-                    <button
-                        type="button"
-                        class="inline-flex h-9 items-center gap-2 rounded-full bg-cyan-400 px-4 text-xs font-semibold text-slate-950 transition hover:bg-cyan-300"
-                        on:click=move |_| create_open.set(true)
-                    >
-                        <Icon kind=IconKind::Plus class="size-4" />
-                        "Thêm thiết bị"
-                    </button>
-                })
-            }}
+            // Phụ thuộc UserContext (Resource) nên phải nằm trong Suspense để server và client hydrate khớp nhau
+            <Suspense fallback=|| ()>
+                {move || {
+                    can_edit().then(|| view! {
+                        <button
+                            type="button"
+                            class="inline-flex h-9 items-center gap-2 rounded-full bg-cyan-400 px-4 text-xs font-semibold text-slate-950 transition hover:bg-cyan-300"
+                            on:click=move |_| create_open.set(true)
+                        >
+                            <Icon kind=IconKind::Plus class="size-4" />
+                            "Thêm thiết bị"
+                        </button>
+                    })
+                }}
+            </Suspense>
         </PageHeader>
 
         <FilterBar filter=filter options=options />

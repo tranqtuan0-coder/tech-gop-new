@@ -26,22 +26,25 @@ pub fn SettingsPage() -> impl IntoView {
             title="Cài đặt"
             description="Thông tin tài khoản của bạn. Quản trị viên còn quản lý người dùng và xem nhật ký."
         />
-        {move || match user.0.get() {
-            None => view! { <TableSkeleton /> }.into_any(),
-            Some(Ok(Some(u))) => {
-                if u.is_admin() {
-                    view! { <AdminSettings user=u /> }.into_any()
-                } else {
-                    view! { <MyAccount user=u /> }.into_any()
+        // UserContext là Resource: phải đọc trong Suspense để server và client hydrate khớp nhau
+        <Suspense fallback=|| view! { <TableSkeleton /> }>
+            {move || match user.0.get() {
+                None => view! { <TableSkeleton /> }.into_any(),
+                Some(Ok(Some(u))) => {
+                    if u.is_admin() {
+                        view! { <AdminSettings user=u /> }.into_any()
+                    } else {
+                        view! { <MyAccount user=u /> }.into_any()
+                    }
                 }
-            }
-            _ => view! {
-                <div class="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-5 text-sm text-rose-200" role="alert">
-                    "Không tải được thông tin tài khoản. Hãy tải lại trang."
-                </div>
-            }
-            .into_any(),
-        }}
+                _ => view! {
+                    <div class="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-5 text-sm text-rose-200" role="alert">
+                        "Không tải được thông tin tài khoản. Hãy tải lại trang."
+                    </div>
+                }
+                .into_any(),
+            }}
+        </Suspense>
     }
 }
 
