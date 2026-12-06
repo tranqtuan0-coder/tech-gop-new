@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
 use leptos_router::{
-    components::{ParentRoute, Redirect, Route, Router, Routes},
+    components::{ParentRoute, Route, Router, Routes},
     path,
 };
 
@@ -55,12 +55,12 @@ pub fn App() -> impl IntoView {
             // Đường dẫn không khớp route nào (và không phải file tĩnh) -> trang 404 trong khung giao diện
             <Routes fallback=|| view! { <Frame><NotFoundPage /></Frame> }>
                 // Hai trang này không có sidebar/header
+                <Route path=path!("/") view=crate::home::HomePage/>
                 <Route path=path!("/login") view=LoginPage/>
                 <Route path=path!("/change-password") view=ChangePasswordPage/>
 
                 // Mọi trang còn lại nằm trong AppLayout (dock + thanh trên)
                 <ParentRoute path=path!("") view=AppLayout>
-                    <Route path=path!("/") view=HomeRedirect/>
                     <Route path=path!("/dashboard") view=DashboardPage/>
                     <Route path=path!("/equipment") view=EquipmentPage/>
                     <Route path=path!("/equipment/:id") view=EquipmentDetailPage/>
@@ -79,10 +79,4 @@ pub fn App() -> impl IntoView {
             </Routes>
         </Router>
     }
-}
-
-/// Vào "/" thì chuyển sang /dashboard
-#[component]
-fn HomeRedirect() -> impl IntoView {
-    view! { <Redirect path="/dashboard" /> }
 }

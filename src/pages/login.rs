@@ -20,7 +20,7 @@ pub fn LoginPage() -> impl IntoView {
     // Phản ứng với kết quả đăng nhập (chỉ chạy phía trình duyệt)
     Effect::new(move |_| match login_action.value().get() {
         Some(Ok(r)) if r.ok => {
-            hard_navigate(if r.must_change_password { "/change-password" } else { "/dashboard" });
+            hard_navigate(if r.must_change_password { "/change-password" } else { "/" });
         }
         Some(Ok(r)) => error.set(Some(r.message)),
         Some(Err(_)) => error.set(Some("Không kết nối được máy chủ. Vui lòng thử lại.".to_string())),

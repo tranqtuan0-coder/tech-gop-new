@@ -18,6 +18,7 @@ tech-gop-app
 
 | URL | Nội dung |
 |---|---|
+| `/` | Trang chủ — bảng điều khiển (thẻ/ô sửa ở `src/home/config.rs`) |
 | `/login` | Đăng nhập chung |
 | `/dashboard` | Tổng quan bảo trì |
 | `/equipment` | Thiết bị |
@@ -45,6 +46,44 @@ cargo leptos watch
 
 Khi khởi động, ứng dụng tự chạy các migration trong `migrations/`. Migration `0008_event_visual.sql` chỉ tạo các bảng nghiệp vụ Event Visual; không tạo bảng tài khoản/phiên đăng nhập thứ hai.
 
+## Đồng bộ code về máy
+
+Dùng khi có bản code mới trên GitHub và muốn xem trên máy mình. Chọn **một** trong ba cách.
+
+### Trước khi kéo code
+
+1. Nếu bạn có sửa gì trên máy mà chưa commit, hãy commit hoặc gửi cho nhóm trước.
+2. Không chắc thì nhắn bot trong nhóm Code Together, đừng kéo vội.
+
+### Cách 1 — GitHub Desktop
+
+1. Mở GitHub Desktop, chọn repo `tech-gop-new`.
+2. Bấm **Fetch origin**.
+3. Nếu nút đổi thành **Pull origin** thì bấm tiếp.
+
+### Cách 2 — VS Code
+
+1. Mở thư mục repo bằng VS Code.
+2. Góc dưới bên trái (cạnh tên nhánh `main`) bấm **Sync Changes**.
+3. Hoặc mở Source Control (Ctrl+Shift+G), bấm `…` rồi chọn **Pull**.
+
+### Cách 3 — dòng lệnh
+
+1. Mở terminal, `cd` vào thư mục repo.
+2. Chạy `git pull`.
+
+### Chạy lại app
+
+1. Nếu `cargo leptos watch` đang chạy, nó tự build lại. Đợi dòng "listening on" rồi tải lại trình duyệt.
+2. Nếu báo lỗi hoặc chưa chạy: bấm Ctrl+C rồi chạy lại `cargo leptos watch`.
+3. Mở `http://127.0.0.1:3000`.
+
+### Khi bị báo xung đột
+
+1. Nếu thấy chữ "conflict", "would be overwritten" hoặc "diverged" thì dừng lại.
+2. **Không xoá file, không bấm Discard.**
+3. Chụp màn hình rồi gửi vào nhóm Code Together.
+
 ## Neon + Render
 
 **Khuyến nghị tạo database Neon mới, trống, dành riêng cho bản hợp nhất.** Hai dự án gốc có lịch sử SQLx migration và bảng `users/sessions` khác cấu trúc. Không trỏ bản hợp nhất vào database Event Visual cũ hoặc database đang có migration history chưa đối chiếu; làm vậy có thể gây xung đột migration. Dữ liệu cũ cần được sao lưu và chuyển riêng sau khi đối chiếu schema.
@@ -70,3 +109,11 @@ Kiểm thử tích hợp cần Neon/PostgreSQL và các biến môi trường t�
 ## Trạng thái xác minh của gói mã nguồn
 
 Mã nguồn đã được ghép ở cấp cấu trúc, routes, server modules, schema migration và cấu hình triển khai. Môi trường tạo gói hiện tại không có `rustc`/`cargo`, vì vậy **chưa thể xác nhận biên dịch hoặc chạy test Rust** tại đây. Cần chạy hai lệnh trong mục Kiểm thử hoặc build Docker trên Render trước khi đưa vào vận hành.
+
+## Nhật ký thay đổi giao diện
+
+Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
+
+| Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
+|---|---|---|---|---|---|
+| 2026-12-06 | TASK-090 | http://127.0.0.1:3000/ | Trang chủ mới kiểu bảng điều khiển tối: thanh trên, menu, 4 thẻ số, 6 ô "Sắp có", thanh đáy; đăng nhập xong vào trang chủ; menu trái phần Bảo trì có "Trang chủ" | `src/home/*`, `src/app.rs`, `src/components/nav.rs` | Đăng nhập → thấy trang chủ; so 4 số với trang `/dashboard`; thu nhỏ cửa sổ → xếp 1 cột |

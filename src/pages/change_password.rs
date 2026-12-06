@@ -21,7 +21,7 @@ pub fn ChangePasswordPage() -> impl IntoView {
     let pending = action.pending();
 
     Effect::new(move |_| match action.value().get() {
-        Some(Ok(r)) if r.ok => hard_navigate("/dashboard"),
+        Some(Ok(r)) if r.ok => hard_navigate("/"),
         Some(Ok(r)) => error.set(Some(r.message)),
         Some(Err(_)) => error.set(Some("Không kết nối được máy chủ. Vui lòng thử lại.".to_string())),
         None => {}
@@ -55,7 +55,7 @@ pub fn ChangePasswordPage() -> impl IntoView {
                     }
                     .into_any(),
                     Some(false) => view! {
-                        <a href="/dashboard" class="mb-4 inline-block text-sm text-cyan-300 hover:text-cyan-200">
+                        <a href="/" class="mb-4 inline-block text-sm text-cyan-300 hover:text-cyan-200">
                             "← Quay lại"
                         </a>
                     }

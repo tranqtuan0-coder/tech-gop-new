@@ -6,7 +6,8 @@ pub struct NavItem {
     pub icon: IconKind,
 }
 
-pub const NAV_ITEMS: [NavItem; 7] = [
+pub const NAV_ITEMS: [NavItem; 8] = [
+    NavItem { label: "Trang chủ", href: "/", icon: IconKind::Home },
     NavItem { label: "Tổng quan", href: "/dashboard", icon: IconKind::Dashboard },
     NavItem { label: "Quản lý thiết bị", href: "/equipment", icon: IconKind::Equipment },
     NavItem { label: "Kế hoạch năm", href: "/maintenance/annual", icon: IconKind::CalendarYear },
@@ -52,5 +53,18 @@ pub fn breadcrumb(path: &str) -> Vec<&'static str> {
         "/import-export" => vec!["Nhập / Xuất dữ liệu"],
         "/settings" => vec!["Cài đặt"],
         _ => vec!["Không tìm thấy"],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn home_item_is_first_and_only_active_on_root() {
+        assert_eq!(NAV_ITEMS[0].href, "/");
+        assert!(is_active("/", "/"));
+        assert!(!is_active("/dashboard", "/"));
+        assert!(!is_active("/events", "/"));
     }
 }

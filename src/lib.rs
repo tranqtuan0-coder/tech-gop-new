@@ -7,6 +7,7 @@ pub mod components;
 pub mod pages;
 pub mod state;
 pub mod event_visual;
+pub mod home;
 
 // Code chỉ chạy phía server (database, đăng nhập...) nằm trong module này
 #[cfg(feature = "ssr")]
