@@ -90,6 +90,98 @@ Phần này dành cho việc tự sửa chữ, màu, thứ tự thẻ… trên m
 
 Mẹo tìm nhanh: trong VS Code bấm **Ctrl+P** gõ tên file để mở; trong file bấm **Ctrl+F** gõ tên (vd `APP_NAME`). Số dòng ghi bên dưới chỉ để tham khảo, có thể lệch khi code đổi.
 
+### Bảng tra nhanh
+
+Muốn đổi gì thì tìm dòng tương ứng: mở file (VS Code **Ctrl+P** gõ tên file), bấm **Ctrl+F** dán đoạn ở cột "Tìm đoạn này", sửa theo cột "Sửa thành", lưu (Ctrl+S) rồi xem lại ở `http://127.0.0.1:3000`. Số dòng chỉ để tham khảo.
+
+**Cách đọc tên lớp màu (Tailwind).** Màu, nền và cỡ chữ được viết bằng các "lớp" trong `class="…"`:
+- `text-…` = màu chữ, `bg-…` = màu nền, `border-…` = màu viền, `stroke-…` / `fill-…` = màu nét / màu tô của hình vẽ.
+- Tên màu + độ đậm: `text-cyan-300` = chữ **xanh ngọc** độ đậm 300. Số càng nhỏ càng nhạt (50, 100 … 900, 950). Màu hay dùng: `slate` (xám xanh), `white`, `cyan` (xanh ngọc), `sky` (xanh trời), `blue`, `emerald` (xanh lá), `orange` (cam), `amber` (vàng cam), `rose` (đỏ hồng), `violet` (tím).
+- `/60` ở cuối = độ đậm 60% (trong suốt 40%). Vd `bg-slate-900/60`.
+- `bg-[#0a0f1c]` = nền theo **mã màu hex** tự chọn (`#` + 6 ký tự). Chọn mã ở trang tìm "color picker" bất kỳ.
+- Bảng màu đầy đủ: https://tailwindcss.com/docs/colors
+- Cỡ chữ: `text-[11px]`, `text-xs`, `text-sm`, `text-base`, `text-xl`, `text-3xl` (to dần). `uppercase` = chữ IN HOA, `tracking-[0.2em]` / `tracking-widest` = giãn chữ, `font-semibold` = chữ đậm.
+
+#### A. Nền
+
+| Muốn đổi gì | Mở file (dòng) | Tìm đoạn này (Ctrl+F) | Sửa thành (ví dụ) | Ảnh hưởng tới đâu |
+|---|---|---|---|---|
+| Màu nền toàn trang chủ | `src/home/mod.rs` (65) | `bg-[#0a0f1c] text-slate-100` | `bg-[#0b1530] text-slate-100` | Chỉ trang chủ `/` |
+| Màu nền các trang Bảo trì | `src/components/layout.rs` (28) | `overflow-x-hidden bg-[#0a0f1c]` | `overflow-x-hidden bg-[#0b1530]` | Mọi trang Bảo trì (`/dashboard`, `/equipment`…) |
+| Màu nền trang Đăng nhập / Đổi mật khẩu | `src/components/auth_shell.rs` (12) | `bg-[#0a0f1c] px-4 py-10` | `bg-[#0b1530] px-4 py-10` | `/login`, `/change-password` |
+| Màu nền lót dưới cùng (lúc trang đang tải) | `style/tailwind.css` (12) | `background-color: #0a0f1c;` | `background-color: #0b1530;` | Mọi trang |
+| Nền 4 thẻ số trang chủ | `src/home/kpi.rs` (152) | `rounded-xl border border-white/10 bg-slate-900/60 p-4` | đổi `bg-slate-900/60` → `bg-slate-800/70` | 4 thẻ số trang chủ |
+| Nền 6 ô (a)…(f) trang chủ | `src/home/widgets.rs` (79) | `flex min-h-64 flex-col rounded-xl` | đổi `bg-slate-900/60` cùng dòng → `bg-slate-800/70` | 6 ô trang chủ |
+| Nền viên trạng thái "HOẠT ĐỘNG •" | `src/home/mod.rs` (138) | `border-cyan-400/40 bg-cyan-400/5` | `border-sky-400/40 bg-sky-400/5` | Thanh trên trang chủ |
+| Nền mục menu đang chọn (TRANG CHỦ) | `src/home/mod.rs` (164) | `"bg-cyan-400/20 text-white"` | `"bg-orange-400/20 text-white"` | Hàng menu trang chủ |
+| Nền viên so sánh trong thẻ số | `src/home/kpi.rs` (134–135) | `bg-emerald-400/15` / `bg-orange-400/15` | `bg-green-400/15` / `bg-amber-400/15` | 4 thẻ số trang chủ |
+| Nền thẻ số trang Tổng quan | `src/components/cards.rs` (15) | `rounded-2xl border border-white/10 bg-slate-900/60 p-5` | đổi `bg-slate-900/60` | Thẻ số `/dashboard` |
+| Nền các trang `/events` (sáng, mặc định) | `public/event-visual.css` (331–332) | `--bg: #eaf4ff;` / `--bg2: #d3e9ff;` | `--bg: #f1f5f9;` | Lịch, Banquet, Quản trị `/events…` (chế độ sáng) |
+| Nền các trang `/events` (tối, nút ☾ TỐI) | `public/event-visual.css` (3–4) | `--bg: #07040f;` / `--bg2: #0e0820;` | `--bg: #0a0f1c;` | `/events…` (chế độ tối) |
+
+#### B. Font chữ
+
+| Muốn đổi gì | Mở file (dòng) | Tìm đoạn này (Ctrl+F) | Sửa thành (ví dụ) | Ảnh hưởng tới đâu |
+|---|---|---|---|---|
+| Font chung (hiện là font mặc định của máy) | `style/tailwind.css` (16) | `@theme {` | **Thêm** một dòng ngay dưới: `  --font-sans: "Chakra Petch", system-ui, sans-serif;` | Trang chủ, Bảo trì, Đăng nhập |
+| Font các trang `/events` | `public/event-visual.css` (14) | `--font: "Chakra Petch"` | `--font: system-ui, sans-serif;` | Chỉ `/events…` |
+| Font số (giờ trên thanh trên) | `src/home/mod.rs` (129) | `font-mono text-slate-400` | bỏ `font-mono` | Đồng hồ trang chủ |
+| Tên app IN HOA + giãn chữ | `src/home/mod.rs` (122) | `uppercase tracking-[0.2em] text-cyan-300` | bỏ `uppercase` = chữ thường; `tracking-[0.1em]` = giãn ít hơn | Tên app trang chủ |
+| Cỡ chữ tên app | `src/home/mod.rs` (122) | `text-sm font-semibold uppercase` | `text-base font-semibold uppercase` | Tên app trang chủ |
+| Chữ mục menu trang chủ (cỡ, IN HOA, giãn) | `src/home/mod.rs` (171) | `text-xs font-semibold uppercase tracking-[0.18em]` | `text-sm font-semibold uppercase tracking-[0.1em]` | Hàng menu trang chủ |
+| Cỡ số lớn trong thẻ | `src/home/kpi.rs` (123, 125) | `"text-3xl font-semibold` (2 chỗ) | `"text-4xl font-semibold` | 4 thẻ số |
+| Nhãn thẻ số (cỡ, giãn) | `src/home/kpi.rs` (154) | `text-[11px] uppercase tracking-[0.18em] text-slate-400` | `text-xs uppercase tracking-[0.1em] text-slate-400` | 4 thẻ số |
+| Tiêu đề 6 ô (cỡ, giãn) | `src/home/widgets.rs` (80) | `text-[12px] font-semibold uppercase tracking-[0.18em]` | `text-sm font-semibold uppercase tracking-[0.1em]` | 6 ô |
+
+Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã nạp sẵn** (hiện có "Chakra Petch" và "JetBrains Mono", nạp ở `src/app.rs` dòng 30). Muốn font khác (vd "Be Vietnam Pro") thì nhờ bot thêm link nạp font.
+
+#### C. Tên / chữ hiển thị
+
+| Muốn đổi gì | Mở file (dòng) | Tìm đoạn này (Ctrl+F) | Sửa thành (ví dụ) | Ảnh hưởng tới đâu |
+|---|---|---|---|---|
+| Tên app góc trái trang chủ | `src/home/config.rs` (8) | `"TECH // VẬN HÀNH"` | `"KỸ THUẬT // KHÁCH SẠN"` | Thanh trên trang chủ |
+| Phụ đề cạnh tên app | `src/home/config.rs` (9) | `"// BẢO TRÌ & SỰ KIỆN"` | `"// PHÒNG KỸ THUẬT"` | Thanh trên trang chủ (ẩn trên điện thoại) |
+| Chữ góc phải thanh đáy | `src/home/config.rs` (10) | `"TECH-GOP-NEW // TRANG CHỦ"` | `"KỸ THUẬT // TRANG CHỦ"` | Thanh đáy trang chủ |
+| Chữ góc trái thanh đáy | `src/home/mod.rs` (197) | `HỆ THỐNG ỔN ĐỊNH • CẬP NHẬT` | `ĐANG HOẠT ĐỘNG • CẬP NHẬT` (giữ nguyên `{}`) | Thanh đáy trang chủ |
+| Chữ "HOẠT ĐỘNG •" trên viên trạng thái | `src/home/mod.rs` (141) | `"HOẠT ĐỘNG • "` | `"XIN CHÀO • "` | Thanh trên trang chủ |
+| Nhãn thẻ số 1 | `src/home/kpi.rs` (37) | `"THIẾT BỊ ĐANG QUẢN LÝ"` | `"TỔNG THIẾT BỊ"` | Thẻ số 1 |
+| Nhãn thẻ số 2 | `src/home/kpi.rs` (48) | `"CẦN BẢO TRÌ THÁNG {m}/{y}"` | `"BẢO TRÌ THÁNG {m}/{y}"` (giữ `{m}/{y}`) | Thẻ số 2 (test sẽ báo, xem cảnh báo mục 2) |
+| Nhãn thẻ số 3 | `src/home/kpi.rs` (70) | `"CÔNG VIỆC QUÁ HẠN"` | `"VIỆC TRỄ HẠN"` | Thẻ số 3 |
+| Nhãn thẻ số 4 | `src/home/kpi.rs` (90) | `"TỈ LỆ HOÀN THÀNH NĂM {y}"` | `"HOÀN THÀNH NĂM {y}"` | Thẻ số 4 |
+| Chữ viên so sánh trong thẻ | `src/home/kpi.rs` (40, 65, 85, 104) | `"{} NHÓM"`, `"ĐÃ LÊN LỊCH TUẦN: {}"`, `"CHƯA XONG: {}"`, `"{} / {} VIỆC"` | vd `"{} NHÓM THIẾT BỊ"` (giữ `{}`) | Thẻ số (test có thể báo) |
+| Chữ khi chưa có dữ liệu | `src/home/kpi.rs` (53, 75, 95) | `"Chưa có kế hoạch năm {y}"`, `"Chưa có công việc năm {y}"` | `"Năm {y} chưa có kế hoạch"` | Thẻ số 2–4 khi trống |
+| Tiêu đề / mô tả / dòng đáy 6 ô | `src/home/config.rs` (37–42) | vd `"PHỄU BẢO TRÌ NĂM"`, `"Số thiết bị và tỉ trọng từng nhóm"`, `"SẮP CÓ: TASK-091"` | sửa chữ trong ngoặc kép | Từng ô (đổi dòng đáy thì test có thể báo) |
+| Chữ "SẮP CÓ" giữa ô | `src/home/widgets.rs` (85) | `"SẮP CÓ"` | `"ĐANG XÂY DỰNG"` | 6 ô |
+| Mục menu chữ trang chủ | `src/home/mod.rs` (179–185) | `item("BẢO TRÌ", "/dashboard")` | `item("BẢO DƯỠNG", "/dashboard")` (chỉ sửa chữ đầu) | Hàng menu trang chủ |
+| Mục menu icon bên trái phần Bảo trì | `src/components/nav.rs` (10–17) | `label: "Lịch sử bảo trì"` | `label: "Thực hiện bảo trì"` | Chữ khi rê chuột menu icon + breadcrumb không đổi |
+| Logo thanh EVENT // VISUAL | `src/event_visual/app.rs` (115, 117) | `"EVENT"` / `"VISUAL"` | `"LỊCH"` / `"TIỆC"` | Mọi trang `/events…` |
+| Mục menu thanh EVENT // VISUAL | `src/event_visual/app.rs` (121–124) | `<A href="/events">"LỊCH"</A>` | `<A href="/events">"LỊCH TIỆC"</A>` | Mọi trang `/events…` |
+| Tiêu đề tab trình duyệt | `src/app.rs` (52) | `<Title text="Quản lý bảo trì thiết bị"/>` | `<Title text="Kỹ thuật — Vận hành"/>` | Tên trên tab trình duyệt, mọi trang |
+| Tiêu đề lớn các trang Bảo trì | xem mục **5. Đổi chữ ở các trang khác** bên dưới | `title="Tổng quan"`… | | Từng trang |
+
+#### D. Màu chữ
+
+| Muốn đổi gì | Mở file (dòng) | Tìm đoạn này (Ctrl+F) | Sửa thành (ví dụ) | Ảnh hưởng tới đâu |
+|---|---|---|---|---|
+| Màu chữ chung trang chủ | `src/home/mod.rs` (65) | `bg-[#0a0f1c] text-slate-100` | `bg-[#0a0f1c] text-slate-200` | Chữ mặc định trang chủ |
+| Màu chữ chung phần Bảo trì | `src/components/layout.rs` (28) | `bg-[#0a0f1c] text-slate-100` | `bg-[#0a0f1c] text-white` | Mọi trang Bảo trì |
+| Màu tên app | `src/home/mod.rs` (122) | `tracking-[0.2em] text-cyan-300` | `tracking-[0.2em] text-orange-300` | Tên app trang chủ |
+| Màu logo tròn | `src/home/mod.rs` (119–120) | `stroke-cyan-400` / `fill-cyan-400` | `stroke-orange-400` / `fill-orange-400` | Logo trang chủ |
+| Màu phụ đề + kỳ/giờ | `src/home/mod.rs` (123, 125) | `tracking-widest text-slate-400`, `tracking-widest text-slate-300` | `text-slate-300`, `text-white` | Thanh trên trang chủ |
+| Màu nhãn thẻ số | `src/home/kpi.rs` (154) | `tracking-[0.18em] text-slate-400` | `tracking-[0.18em] text-slate-300` | 4 thẻ số |
+| Màu số lớn (thẻ 1–3) | `src/home/kpi.rs` (125) | `"text-3xl font-semibold text-white"` | `"text-3xl font-semibold text-sky-200"` | Thẻ số 1–3 |
+| Màu số % (thẻ 4) | `src/home/kpi.rs` (123) | `"text-3xl font-semibold text-cyan-300"` | `"text-3xl font-semibold text-emerald-300"` | Thẻ số 4 |
+| Màu viên so sánh tốt / cảnh báo | `src/home/kpi.rs` (134–135) | `text-emerald-300` / `text-orange-300` | `text-green-300` / `text-rose-300` | Thẻ số |
+| Màu thanh tiến độ tốt / cảnh báo | `src/home/widgets.rs` (47–48) | `"bg-cyan-400"` / `"bg-orange-400"` | `"bg-sky-400"` / `"bg-rose-400"` | Thẻ số 2, 3 |
+| Màu đường xu hướng (thẻ 1) | `src/home/widgets.rs` (38–39) | `fill-cyan-400/10`, `stroke-cyan-400` | `fill-sky-400/10`, `stroke-sky-400` | Thẻ số 1 |
+| Màu vòng tròn % (thẻ 4) | `src/home/widgets.rs` (66) | `class="stroke-cyan-400"` | `class="stroke-emerald-400"` | Thẻ số 4 |
+| Màu tiêu đề / mô tả 6 ô | `src/home/widgets.rs` (80, 83) | `tracking-[0.18em] text-slate-200`, `text-xs text-slate-400` | `text-white`, `text-slate-300` | 6 ô |
+| Màu chữ menu (thường / đang chọn) | `src/home/mod.rs` (164, 166) | `"bg-cyan-400/20 text-white"` / `"text-slate-400 hover:text-white"` | `"text-slate-300 hover:text-white"` | Hàng menu trang chủ |
+| Màu chữ thanh đáy | `src/home/mod.rs` (194) | `tracking-widest text-slate-500` | `tracking-widest text-slate-400` | Thanh đáy trang chủ |
+| Màu nhấn **xanh ngọc** cả trang chủ | cả thư mục `src/home` | `cyan-` | dùng **Ctrl+Shift+H**: Find `cyan-`, Replace `sky-`, files to include `src/home` | Mọi chỗ xanh ngọc trang chủ (11 dòng), không đụng Bảo trì |
+| Màu chữ `/events` (chế độ sáng) | `public/event-visual.css` (335–338) | `--text: #0f2747;`, `--cyan: #0369a1;`, `--pink: #1d4ed8;` | `--text: #111827;` | `/events…` chế độ sáng |
+| Màu chữ `/events` (chế độ tối) | `public/event-visual.css` (7, 9–10) | `--text: #e8e6ff;`, `--cyan: #05d9e8;`, `--pink: #ff2a6d;` | `--pink: #f97316;` | `/events…` chế độ tối |
+
 ### 1. Đổi chữ trên trang chủ
 
 File: `src/home/config.rs`
@@ -150,7 +242,7 @@ File: `src/home/config.rs`
   - Đổi thứ tự: đổi chỗ các dòng.
 - **Thêm loại thẻ/ô mới** (số liệu mới) thì cần viết code và lấy dữ liệu: hãy nhờ bot.
 
-⚠️ Sau khi bớt hoặc đổi thứ tự `KPIS`/`PANELS`, hay đổi nhãn thẻ số trong `kpi.rs`, app vẫn chạy bình thường. Nhưng **bộ kiểm tra tự động** (`cargo test`) sẽ báo sai, vì nó đang ghi nhớ cách sắp xếp cũ (test ở `src/home/config.rs` dòng 49–62 và `src/home/kpi.rs` dòng 184–210). Đây là chuyện bình thường: khi đẩy code, nhắn bot "cập nhật test trang chủ".
+⚠️ Sau khi bớt thẻ/ô, đổi thứ tự hoặc dòng đáy của 6 ô, hay đổi nhãn thẻ "CẦN BẢO TRÌ THÁNG" / chữ viên so sánh trong `kpi.rs`, app vẫn chạy bình thường, nhưng **bộ kiểm tra tự động** (`cargo test`) **có thể** báo sai vì nó đang ghi nhớ cách sắp xếp cũ (test ở `src/home/config.rs` dòng 49–62 và `src/home/kpi.rs` dòng 184–210). Đổi thứ tự 4 thẻ số hay đổi các nhãn khác thường không bị báo. Nếu bị báo thì là chuyện bình thường: khi đẩy code, nhắn bot "cập nhật test trang chủ".
 
 ### 3. Đổi màu, cỡ chữ, khoảng cách
 
@@ -267,5 +359,6 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-06 | TASK-095 | (tài liệu) README.md | Thêm "Bảng tra nhanh" ở đầu mục Cách đổi giao diện: đổi nền / font / tên / màu chữ ở file nào, dòng nào, tìm đoạn nào; sửa câu cảnh báo test — không đổi màn nào | `README.md` | Mở README → Cách đổi giao diện → Bảng tra nhanh |
 | 2026-12-06 | TASK-094 | (tài liệu) README.md | Thêm mục "Cách đổi giao diện": đổi chữ, thẻ/ô, màu, menu, chữ các trang khác, hoàn tác/giữ lại, khi nào nhờ bot — không đổi màn nào | `README.md` | Mở README trên GitHub → mục "Cách đổi giao diện" |
 | 2026-12-06 | TASK-090 | http://127.0.0.1:3000/ | Trang chủ mới kiểu bảng điều khiển tối: thanh trên, menu, 4 thẻ số, 6 ô "Sắp có", thanh đáy; đăng nhập xong vào trang chủ; menu trái phần Bảo trì có "Trang chủ" | `src/home/*`, `src/app.rs`, `src/components/nav.rs` | Đăng nhập → thấy trang chủ; so 4 số với trang `/dashboard`; thu nhỏ cửa sổ → xếp 1 cột |
