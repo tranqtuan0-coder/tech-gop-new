@@ -73,3 +73,76 @@ body {
   --color-blue-500: #2563eb;
   --color-blue-600: #1d4ed8;
 }
+
+/* ===== Chỉ báo tải / lỗi (TASK-102) ===== */
+/* Thanh chạy mảnh ở mép trên khi trang chưa hydrate xong (hiện sau 0,4 giây để mạng nhanh không bị nháy) */
+@keyframes boot-slide {
+  0% { background-position: 200% 0; }
+  100% { background-position: -100% 0; }
+}
+@keyframes boot-show {
+  to { opacity: 1; }
+}
+html:not([data-hydrated]) body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, transparent 0%, #22d3ee 40%, #22d3ee 60%, transparent 100%);
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+  animation: boot-show 0.01s linear 0.4s forwards, boot-slide 1.2s linear 0.4s infinite;
+}
+
+/* Thanh tiến trình khi chuyển trang trong ứng dụng (RoutingProgress) */
+.route-progress progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  z-index: 9999;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+.route-progress progress::-webkit-progress-bar { background: transparent; }
+.route-progress progress::-webkit-progress-value { background: #22d3ee; transition: width 0.2s; }
+.route-progress progress::-moz-progress-bar { background: #22d3ee; }
+/* Dòng báo "đang kết nối database" khi chuyển trang chậm: dưới thanh tiến trình */
+.route-slow {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9998;
+  max-width: 90vw;
+  padding: 2px 12px;
+  border-radius: 9999px;
+  background: #0a0f1c;
+  color: #e2e8f0;
+  pointer-events: none;
+}
+.route-slow .slow-hint { margin: 0; color: #e2e8f0; }
+
+/* Băng báo lỗi nghiêm trọng (panic): nền tối, viền hổ phách, đọc được trên mọi nền trang */
+.crash-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10000;
+  padding: 12px 16px;
+  text-align: center;
+  font-size: 14px;
+  background: #0a0f1c;
+  color: #ffffff;
+  border-top: 3px solid #f59e0b;
+}
+.crash-banner a { color: #fbbf24; font-weight: 700; text-decoration: underline; margin-left: 6px; }

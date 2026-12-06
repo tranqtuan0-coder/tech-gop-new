@@ -17,6 +17,11 @@ pub mod server;
 #[wasm_bindgen::prelude::wasm_bindgen]
 pub fn hydrate() {
     use crate::app::*;
-    console_error_panic_hook::set_once();
+    // Panic hook first, so a panic during hydration is also caught
+    std::panic::set_hook(Box::new(|info| {
+        console_error_panic_hook::hook(info);
+        crate::browser::show_crash_banner();
+    }));
     leptos::mount::hydrate_body(App);
+    crate::browser::mark_hydrated();
 }

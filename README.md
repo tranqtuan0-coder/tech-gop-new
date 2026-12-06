@@ -348,7 +348,7 @@ Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.
 5. Nếu dùng đồng bộ BANQUET, điền `GOOGLE_SHEET_ID`, `GOOGLE_SHEET_RANGE`, `GOOGLE_SA_KEY_JSON`.
 6. Đặt `COOKIE_SECURE=true` trên Render HTTPS.
 
-**Sau mỗi lần deploy:** tên file giao diện (JS/WASM/CSS) đổi theo nội dung nên trình duyệt tự lấy bản mới, không cần xoá cache. Ai đang mở sẵn tab từ trước lần deploy TASK-100 thì bấm F5 một lần.
+**Sau mỗi lần deploy:** tên file giao diện (JS/WASM/CSS) đổi theo nội dung nên trình duyệt tự lấy bản mới, không cần xoá cache. Ai đang mở sẵn tab từ trước lần deploy TASK-100 thì bấm F5 một lần. Thanh xanh mảnh ở đầu trang nghĩa là đang tải; nếu thấy băng "Ứng dụng gặp lỗi…" ở đáy màn hình, bấm "Tải lại trang".
 
 **Bảo mật:** không commit `.env`, không đưa Google Service Account JSON/private key vào frontend, không gửi `DATABASE_URL` hoặc mật khẩu mail cho người khác. `GOOGLE_SA_KEY_JSON` chỉ được cấu hình trong biến môi trường backend của Render.
 
@@ -371,6 +371,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-06 | TASK-102 | mọi trang; hộp "Cập nhật kết quả" ở /maintenance/history | Thanh xanh mảnh ở mép trên khi đang tải (lúc mở trang và lúc chuyển trang), dòng "Đang kết nối cơ sở dữ liệu…" khi chờ lâu, băng "Ứng dụng gặp lỗi… Tải lại trang" nếu trang bị lỗi; hộp Cập nhật kết quả báo "Không có thay đổi nào để lưu" ngay trong tầm nhìn; pool database đóng kết nối rỗi trước khi Neon ngủ | `src/app.rs`, `src/lib.rs`, `src/browser.rs`, `src/components/{slow_hint,equipment_table,execution_forms}.rs`, `src/server/db.rs`, `style/tailwind.css` | Chuyển trang bằng menu: thanh xanh chạy ở trên cùng; mở hộp Cập nhật trên dòng đã Hoàn thành, bấm Lưu không đổi gì: thấy thông báo ngay |
 | 2026-12-06 | TASK-101 | /equipment, /equipment/<mã>, /maintenance/history, /maintenance/monthly | Dọn cảnh báo Console "đọc dữ liệu ngoài Suspense" ở các hộp thoại (Thêm/Sửa thiết bị, Cập nhật kết quả, Lưu lịch tuần, Đối soát); không đổi giao diện | `src/pages/equipment.rs`, `equipment_detail.rs`, `history.rs`, `monthly.rs` | Mở thẳng /equipment, bấm "Thêm thiết bị": hộp thoại hiện đủ nhóm, Console không cảnh báo |
 | 2026-12-06 | TASK-100 | mọi trang (tải lại sau deploy) | Chống trang đơ do trình duyệt dùng nhầm JS/WASM cũ sau deploy: tên file giao diện có hash, header cache đúng loại, server tự kiểm khi khởi động; không đổi giao diện | `Cargo.toml`, `Dockerfile`, `src/app.rs`, `src/main.rs`, `src/server/{security,assets,mod}.rs` | Sau deploy: xem nguồn trang `/login` thấy `maintenance_dashboard.<chuỗi dài>.wasm`; mở app, bấm F5 một lần, đổi ô lọc ở /equipment |
 | 2026-12-06 | TASK-098 | /events, /events/banquet, /events/admin, /events/<id> | Nền trắng ấm cho phần Sự kiện (thay xanh dương); README thêm "Giao diện hiện tại"; sửa chữ tên app/phụ đề (nay ở mọi trang) | `public/event-visual.css`, `README.md` | Mở `/events` cạnh `/dashboard` → cùng màu nền |
