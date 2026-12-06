@@ -197,7 +197,7 @@ pub fn CalendarBoard(data: CalendarData) -> impl IntoView {
                     let class = if d.in_month {
                         "flex size-7 items-center justify-center rounded-md bg-white/10 text-xs text-white"
                     } else {
-                        "flex size-7 items-center justify-center rounded-md text-xs text-slate-600"
+                        "flex size-7 items-center justify-center rounded-md text-xs text-slate-500"
                     };
                     view! {
                         <div class="flex flex-col items-center gap-0.5">

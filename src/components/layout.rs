@@ -20,20 +20,23 @@ pub fn Frame(children: Children) -> impl IntoView {
     });
 
     view! {
-        <div class="relative min-h-screen overflow-x-hidden bg-[#0a0f1c] text-slate-100">
-            // Hai vệt sáng mờ phía sau để nền không bị phẳng
-            <div class="pointer-events-none fixed -top-40 left-1/3 size-[40rem] rounded-full bg-cyan-500/10 blur-3xl"></div>
-            <div class="pointer-events-none fixed -bottom-40 right-0 size-[36rem] rounded-full bg-blue-600/10 blur-3xl"></div>
-
+        <div class="min-h-screen bg-[#faf7f2]">
             <AppHeader />
-            <ToastHost />
+            // Khung sáng: bảng màu đảo `.theme-warm` (style/tailwind.css); text-slate-100 ở đây = chữ đậm
+            <div class="theme-warm relative overflow-x-hidden text-slate-100">
+                // Hai vệt sáng mờ phía sau để nền không bị phẳng
+                <div class="pointer-events-none fixed -top-40 left-1/3 size-[40rem] rounded-full bg-cyan-500/10 blur-3xl"></div>
+                <div class="pointer-events-none fixed -bottom-40 right-0 size-[36rem] rounded-full bg-blue-600/10 blur-3xl"></div>
 
-            <main class="relative px-4 pb-10 pt-6 lg:px-6">
-                <div class="mx-auto max-w-7xl animate-fade-up rounded-[2rem] border border-white/10 bg-white/[0.03] p-5 shadow-[0_20px_80px_rgba(0,0,0,0.45)] backdrop-blur-sm lg:p-8">
-                    <Breadcrumb />
-                    {children()}
-                </div>
-            </main>
+                <ToastHost />
+
+                <main class="relative px-4 pb-10 pt-6 lg:px-6">
+                    <div class="mx-auto max-w-7xl animate-fade-up rounded-[2rem] border border-white/10 bg-white/[0.03] p-5 shadow-[0_10px_40px_rgba(28,25,23,0.08)] backdrop-blur-sm lg:p-8">
+                        <Breadcrumb />
+                        {children()}
+                    </div>
+                </main>
+            </div>
         </div>
     }
 }

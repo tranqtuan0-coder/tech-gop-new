@@ -342,7 +342,7 @@ fn DetailBody(
                             </button>
                             <button
                                 type="button"
-                                class="h-10 rounded-xl bg-rose-500 px-5 text-sm font-semibold text-white transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-60"
+                                class="h-10 rounded-xl bg-rose-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-60"
                                 disabled=move || hide_pending.get()
                                 on:click=move |_| { hide_action.dispatch(()); }
                             >
