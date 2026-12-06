@@ -27,3 +27,49 @@ body {
     }
   }
 }
+
+/* Bảng màu sáng (trắng ấm) cho phần Bảo trì. Mọi lớp Tailwind bên trong khung .theme-warm dùng các màu dưới đây.
+   Tên màu trong code (text-white, bg-slate-900...) vẫn là tên cũ của giao diện tối; màu thật xem ở đây.
+   Đổi màu nền trang: sửa bg-[#faf7f2] ở src/components/layout.rs. Đổi màu thẻ/khung: --color-slate-900. */
+.theme-warm {
+  color-scheme: light;
+  /* chữ "trắng" -> nâu đen; viền/nền white/xx -> nâu đen mờ */
+  --color-white: #1c1917;
+  /* thang xám đảo: 950 = sáng nhất ... 50 = tối nhất (tông ấm) */
+  --color-slate-950: #fffdf9; /* chữ trên nút màu, lớp phủ rất sáng */
+  --color-slate-900: #ffffff; /* thẻ, khung, hộp thoại */
+  --color-slate-800: #f3eee6; /* nền thanh tiến độ, ô trống */
+  --color-slate-700: #e7e0d5;
+  --color-slate-600: #a8a29e;
+  --color-slate-500: #6b645d; /* chữ phụ nhạt */
+  --color-slate-400: #57534e; /* chữ phụ */
+  --color-slate-300: #44403c; /* chữ thường */
+  --color-slate-200: #292524;
+  --color-slate-100: #1c1917; /* chữ chính */
+  --color-slate-50: #0c0a09;
+  /* màu nhấn: tông đậm cho nền sáng */
+  --color-cyan-100: #164e63;
+  --color-cyan-200: #155e75;
+  --color-cyan-300: #0e7490;
+  --color-cyan-400: #155e75;
+  --color-cyan-500: #0891b2;
+  --color-rose-100: #881337;
+  --color-rose-200: #9f1239;
+  --color-rose-300: #be123c;
+  --color-rose-400: #9f1239;
+  --color-rose-500: #e11d48;
+  --color-amber-100: #78350f;
+  --color-amber-200: #92400e;
+  --color-amber-300: #b45309;
+  --color-amber-400: #92400e;
+  --color-emerald-100: #064e3b;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #065f46;
+  --color-violet-300: #6d28d9;
+  --color-violet-400: #5b21b6;
+  --color-blue-300: #1d4ed8;
+  --color-blue-400: #1e40af;
+  --color-blue-500: #2563eb;
+  --color-blue-600: #1d4ed8;
+}

@@ -98,6 +98,7 @@ Muốn đổi gì thì tìm dòng tương ứng: mở file (VS Code **Ctrl+P** g
 - `text-…` = màu chữ, `bg-…` = màu nền, `border-…` = màu viền, `stroke-…` / `fill-…` = màu nét / màu tô của hình vẽ.
 - Tên màu + độ đậm: `text-cyan-300` = chữ **xanh ngọc** độ đậm 300. Số càng nhỏ càng nhạt (50, 100 … 900, 950). Màu hay dùng: `slate` (xám xanh), `white`, `cyan` (xanh ngọc), `sky` (xanh trời), `blue`, `emerald` (xanh lá), `orange` (cam), `amber` (vàng cam), `rose` (đỏ hồng), `violet` (tím).
 - `/60` ở cuối = độ đậm 60% (trong suốt 40%). Vd `bg-slate-900/60`.
+Trong phần Bảo trì (nền sáng), tên màu trong code vẫn là tên cũ của giao diện tối; màu thật xem bảng `.theme-warm` trong `style/tailwind.css`.
 - `bg-[#0a0f1c]` = nền theo **mã màu hex** tự chọn (`#` + 6 ký tự). Chọn mã ở trang tìm "color picker" bất kỳ.
 - Bảng màu đầy đủ: https://tailwindcss.com/docs/colors
 - Cỡ chữ: `text-[11px]`, `text-xs`, `text-sm`, `text-base`, `text-xl`, `text-3xl` (to dần). `uppercase` = chữ IN HOA, `tracking-[0.2em]` / `tracking-widest` = giãn chữ, `font-semibold` = chữ đậm.
@@ -107,7 +108,8 @@ Muốn đổi gì thì tìm dòng tương ứng: mở file (VS Code **Ctrl+P** g
 | Muốn đổi gì | Mở file (dòng) | Tìm đoạn này (Ctrl+F) | Sửa thành (ví dụ) | Ảnh hưởng tới đâu |
 |---|---|---|---|---|
 | Màu nền toàn trang chủ | `src/home/mod.rs` (39) | `bg-[#0a0f1c] text-slate-100` | `bg-[#0b1530] text-slate-100` | Chỉ trang chủ `/` |
-| Màu nền các trang Bảo trì | `src/components/layout.rs` (23) | `overflow-x-hidden bg-[#0a0f1c]` | `overflow-x-hidden bg-[#0b1530]` | Mọi trang Bảo trì (`/dashboard`, `/equipment`…) |
+| Màu nền các trang Bảo trì | `src/components/layout.rs` (23) | `min-h-screen bg-[#faf7f2]` | `min-h-screen bg-[#fffaf0]` | Mọi trang Bảo trì (`/dashboard`, `/equipment`…) |
+| Bảng màu sáng phần Bảo trì (thẻ, chữ, viền, màu nhấn) | `style/tailwind.css` (34) | `.theme-warm {` | `--color-slate-900: #fffaf3;` | Mọi trang Bảo trì |
 | Màu nền trang Đăng nhập / Đổi mật khẩu | `src/components/auth_shell.rs` (12) | `bg-[#0a0f1c] px-4 py-10` | `bg-[#0b1530] px-4 py-10` | `/login`, `/change-password` |
 | Màu nền lót dưới cùng (lúc trang đang tải) | `style/tailwind.css` (12) | `background-color: #0a0f1c;` | `background-color: #0b1530;` | Mọi trang |
 | Nền 4 thẻ số trang chủ | `src/home/kpi.rs` (152) | `rounded-xl border border-white/10 bg-slate-900/60 p-4` | đổi `bg-slate-900/60` → `bg-slate-800/70` | 4 thẻ số trang chủ |
@@ -116,7 +118,7 @@ Muốn đổi gì thì tìm dòng tương ứng: mở file (VS Code **Ctrl+P** g
 | Nền viên trạng thái "HOẠT ĐỘNG •" | `src/components/app_header.rs` (107) | `border-cyan-400/40 bg-cyan-400/5` | `border-sky-400/40 bg-sky-400/5` | Thanh tiêu đề (mọi trang) |
 | Nền mục menu chính đang chọn | `src/components/app_header.rs` (151) | `"bg-cyan-400/20 text-white"` | `"bg-orange-400/20 text-white"` | Hàng menu chính (mọi trang) |
 | Nền viên so sánh trong thẻ số | `src/home/kpi.rs` (134–135) | `bg-emerald-400/15` / `bg-orange-400/15` | `bg-green-400/15` / `bg-amber-400/15` | 4 thẻ số trang chủ |
-| Nền thẻ số trang Tổng quan | `src/components/cards.rs` (15) | `rounded-2xl border border-white/10 bg-slate-900/60 p-5` | đổi `bg-slate-900/60` | Thẻ số `/dashboard` |
+| Nền thẻ số trang Tổng quan | `src/components/cards.rs` (15) | `rounded-2xl border border-white/10 bg-slate-900/60 p-5` | `bg-slate-900/60` → `bg-slate-900/90` (màu thật theo `.theme-warm`) | Thẻ số `/dashboard` |
 | Nền các trang `/events` (sáng, mặc định) | `public/event-visual.css` (331–332) | `--bg: #eaf4ff;` / `--bg2: #d3e9ff;` | `--bg: #f1f5f9;` | Lịch, Banquet, Quản trị `/events…` (chế độ sáng) |
 | Nền các trang `/events` (giao diện tối, **không còn dùng**: đã bỏ nút ☾) | `public/event-visual.css` (3–4) | `--bg: #07040f;` / `--bg2: #0e0820;` | `--bg: #0a0f1c;` | `/events…` (chế độ tối) |
 
@@ -163,7 +165,7 @@ Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã
 | Muốn đổi gì | Mở file (dòng) | Tìm đoạn này (Ctrl+F) | Sửa thành (ví dụ) | Ảnh hưởng tới đâu |
 |---|---|---|---|---|
 | Màu chữ chung trang chủ | `src/home/mod.rs` (39) | `bg-[#0a0f1c] text-slate-100` | `bg-[#0a0f1c] text-slate-200` | Chữ mặc định trang chủ |
-| Màu chữ chung phần Bảo trì | `src/components/layout.rs` (23) | `bg-[#0a0f1c] text-slate-100` | `bg-[#0a0f1c] text-white` | Mọi trang Bảo trì |
+| Màu chữ chung phần Bảo trì | `src/components/layout.rs` (26) | `theme-warm relative overflow-x-hidden text-slate-100` | `… text-slate-300` (trong khung sáng, `text-slate-100` = chữ đậm, xem `.theme-warm`) | Mọi trang Bảo trì |
 | Màu tên app | `src/components/app_header.rs` (86) | `tracking-[0.2em] text-cyan-300` | `tracking-[0.2em] text-orange-300` | Tên app (mọi trang) |
 | Màu logo tròn | `src/components/app_header.rs` (83–84) | `stroke-cyan-400` / `fill-cyan-400` | `stroke-orange-400` / `fill-orange-400` | Logo (mọi trang) |
 | Màu phụ đề + kỳ/giờ | `src/components/app_header.rs` (87, 89) | `tracking-widest text-slate-400`, `tracking-widest text-slate-300` | `text-slate-300`, `text-white` | Thanh tiêu đề (mọi trang) |
@@ -256,7 +258,7 @@ App dùng **Tailwind**: màu, cỡ và khoảng cách viết thẳng trong chữ
 | Khung 6 ô | `src/home/widgets.rs` dòng 79 |
 | Đường xu hướng, vòng tròn % | `src/home/widgets.rs` dòng 38–39 và 66 (`stroke-cyan-400`, `fill-cyan-400/10`) |
 | Màu nhãn xanh/cam trong thẻ | `src/home/kpi.rs` khoảng dòng 134–135 (`emerald` = xanh lá, `orange` = cam) |
-| Nền tối phần Bảo trì | `src/components/layout.rs` dòng 23 |
+| Nền sáng phần Bảo trì | `src/components/layout.rs` dòng 23 (nền), `style/tailwind.css` khối `.theme-warm` (bảng màu) |
 | Nền thanh tiêu đề chung | `src/components/app_header.rs` dòng 29 |
 | Màu phần Sự kiện `/events` | `public/event-visual.css`: giao diện sáng (mặc định) từ dòng 327, giao diện tối dòng 2–17 (vd `--cyan`, `--pink`) |
 
@@ -361,6 +363,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-06 | TASK-097 | mọi trang Bảo trì (cả `/settings`) | Thân trang đổi từ nền tối sang nền trắng ấm (`#faf7f2`), thẻ trắng, chữ nâu đen, màu nhấn đậm hơn; thanh tiêu đề, trang chủ, đăng nhập giữ nguyên | `style/tailwind.css` (khối `.theme-warm`), `src/components/layout.rs` | Mở `/dashboard`, `/equipment`, `/settings` → nền kem, chữ đọc rõ; mở `/` → vẫn tối |
 | 2026-12-06 | TASK-096 | mọi trang | Một thanh tiêu đề chung (như trang chủ) cho mọi trang; menu con cho BẢO TRÌ và QUẢN TRỊ; bỏ menu icon, tab đáy, thanh EVENT // VISUAL, nút sáng/tối | `src/components/app_header.rs`, `src/components/nav.rs`, `src/components/layout.rs`, `src/event_visual/app.rs` | Mở `/dashboard`, `/events`, `/settings` → cùng một thanh; mục menu sáng đúng khu |
 | 2026-12-06 | TASK-099 | /equipment, /maintenance/*, /settings, /import-export, /dashboard | Sửa lỗi bấm F5 / mở thẳng trang bị "đơ" (không bấm được); không đổi giao diện | `src/components/form.rs`, `src/pages/*.rs`, `src/components/settings_accounts.rs`, `src/components/export_links.rs` | Mở thẳng 127.0.0.1:3000/equipment, bấm F5, đổi ô lọc → bảng lọc lại |
 | 2026-12-06 | TASK-095 | (tài liệu) README.md | Thêm "Bảng tra nhanh" ở đầu mục Cách đổi giao diện: đổi nền / font / tên / màu chữ ở file nào, dòng nào, tìm đoạn nào; sửa câu cảnh báo test — không đổi màn nào | `README.md` | Mở README → Cách đổi giao diện → Bảng tra nhanh |
