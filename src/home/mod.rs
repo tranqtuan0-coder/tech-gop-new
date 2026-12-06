@@ -123,7 +123,9 @@ fn HomeTopbar(month: Signal<String>, clock: Signal<String>) -> impl IntoView {
                 <span class="hidden text-xs tracking-widest text-slate-400 sm:inline">{SUBTITLE}</span>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-xs uppercase tracking-widest text-slate-300">
-                <span>{move || format!("KỲ: THÁNG {}/{}", month.get(), state.year.get())}</span>
+                <Suspense fallback=|| view! { <span>"KỲ: THÁNG --"</span> }>
+                    <span>{move || format!("KỲ: THÁNG {}/{}", month.get(), state.year.get())}</span>
+                </Suspense>
                 <span class="font-mono text-slate-400">{move || clock.get()}</span>
                 <select
                     class="h-7 rounded-full border border-white/10 bg-slate-900/60 px-3 text-xs text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
@@ -137,7 +139,9 @@ fn HomeTopbar(month: Signal<String>, clock: Signal<String>) -> impl IntoView {
                 <span class="size-2 rounded-full bg-emerald-400"></span>
                 <span class="uppercase tracking-widest text-slate-200">
                     "HOẠT ĐỘNG • "
-                    {move || user.0.get().and_then(|r| r.ok()).flatten().map(|u| u.full_name).unwrap_or_default()}
+                    <Suspense fallback=|| ()>
+                        {move || user.0.get().and_then(|r| r.ok()).flatten().map(|u| u.full_name).unwrap_or_default()}
+                    </Suspense>
                 </span>
                 <button
                     type="button"
@@ -176,7 +180,9 @@ fn HomeMenu() -> impl IntoView {
             {item("BẢO TRÌ", "/dashboard")}
             {item("LỊCH", "/events")}
             {item("BANQUET", "/events/banquet")}
-            {move || is_admin().then(|| item("QUẢN TRỊ", "/events/admin"))}
+            <Suspense fallback=|| ()>
+                {move || is_admin().then(|| item("QUẢN TRỊ", "/events/admin"))}
+            </Suspense>
         </nav>
     }
 }
