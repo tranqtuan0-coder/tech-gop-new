@@ -1,4 +1,4 @@
-# Maintenance + Event Visual (một WebApp)
+tech-gop-app
 
 Ứng dụng Rust full-stack dùng **Leptos 0.8 + Axum + SQLx + PostgreSQL (Neon)**. Hai phân hệ chạy trong cùng một server, cùng một Router, cùng một database và cùng một hệ thống đăng nhập.
 
