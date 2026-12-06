@@ -37,6 +37,8 @@ RUN apt-get update -y \
 WORKDIR /app
 COPY --from=builder /app/target/release/maintenance_dashboard /app/maintenance_dashboard
 COPY --from=builder /app/target/site /app/site
+# Tên file giao diện có hash; hash.txt phải nằm cạnh file chạy
+COPY --from=builder /app/target/release/hash.txt /app/hash.txt
 # Leptos đọc cấu hình từ Cargo.toml; các biến LEPTOS_* bên dưới ghi đè khi cần
 COPY --from=builder /app/Cargo.toml /app/Cargo.toml
 
@@ -44,6 +46,7 @@ ENV LEPTOS_ENV=PROD \
     LEPTOS_OUTPUT_NAME=maintenance_dashboard \
     LEPTOS_SITE_ROOT=site \
     LEPTOS_SITE_PKG_DIR=pkg \
+    LEPTOS_HASH_FILES=true \
     LEPTOS_SITE_ADDR=0.0.0.0:10000
 
 # Chạy bằng người dùng thường, không phải root

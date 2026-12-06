@@ -73,6 +73,12 @@ async fn main() {
         None => conf.leptos_options.site_addr,
     };
     let leptos_options = conf.leptos_options;
+    // Bật hash tên file giao diện mà thiếu hash.txt / file thì app sẽ chết câm (404 JS/WASM): dừng ngay để Render giữ bản cũ.
+    if let Err(msg) = maintenance_dashboard::server::assets::check_hashed_assets(&leptos_options) {
+        eprintln!("\nLỖI: {msg}");
+        std::process::exit(1);
+    }
+    log!("File giao diện: hash {}", if leptos_options.hash_files { "bật" } else { "tắt" });
     let site_root = leptos_options.site_root.to_string();
     let routes = generate_route_list(App);
 

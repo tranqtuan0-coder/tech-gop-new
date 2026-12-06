@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
+use leptos_meta::{provide_meta_context, HashedStylesheet, MetaTags, Title};
 use leptos_router::{
     components::{ParentRoute, Route, Router, Routes},
     path,
@@ -23,6 +23,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
                 <meta charset="utf-8"/>
                 <meta name="viewport" content="width=device-width, initial-scale=1"/>
                 <AutoReload options=options.clone() />
+                <HashedStylesheet options=options.clone() id="leptos"/>
                 <HydrationScripts options/>
                 <MetaTags/>
                 <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -47,7 +48,6 @@ pub fn App() -> impl IntoView {
     provide_context(UserContext(user));
 
     view! {
-        <Stylesheet id="leptos" href="/pkg/maintenance_dashboard.css"/>
         <Title text="Quản lý bảo trì thiết bị"/>
 
         <Router>
