@@ -325,23 +325,23 @@
 .event-visual[data-theme="dark"] .theme-toggle .to-light{ display: inline; }
 .event-visual[data-theme="dark"] .theme-toggle .to-dark{ display: none; }
 
-/* ------------------------------------------------ giao diện sáng (mặc định), xanh dương.
-   Các quy tắc phía trên là giao diện tối cyberpunk (data-theme="dark"). */
+/* ------------------------------------------------ giao diện sáng (luôn dùng), trắng ấm.
+   Các quy tắc phía trên là giao diện tối cyberpunk (data-theme="dark"), không còn được kích hoạt. */
 .event-visual:not([data-theme="dark"]){
   color-scheme: light;
-  --bg: #eaf4ff;
-  --bg2: #d3e9ff;
-  --panel: rgba(255, 255, 255, 0.94);
-  --line: #b7d3f0;
-  --text: #0f2747;
-  --dim: #46607f;
+  --bg: #faf7f2;
+  --bg2: #faf7f2;
+  --panel: #ffffff;
+  --line: #e7e0d5;
+  --text: #1c1917;
+  --dim: #57534e;
   --cyan: #0369a1;
   --pink: #1d4ed8;
   --yellow: #1e3a8a;
   --violet: #3b82f6;
   --danger: #be123c;
 }
-.event-visual:not([data-theme="dark"]){ background: linear-gradient(180deg, var(--bg2), var(--bg) 40%) fixed; }
+.event-visual:not([data-theme="dark"]){ background: var(--bg); }
 .event-visual:not([data-theme="dark"])::before, .event-visual:not([data-theme="dark"]) .scanlines{ display: none; }
 .event-visual:not([data-theme="dark"]) .topbar{ background: rgba(255, 255, 255, 0.9); box-shadow: 0 2px 12px rgba(29, 78, 216, 0.15); }
 .event-visual:not([data-theme="dark"]) .brand, .event-visual:not([data-theme="dark"]) .pager-label, .event-visual:not([data-theme="dark"]) th.slot{ text-shadow: none !important; }
@@ -352,7 +352,7 @@
 .event-visual:not([data-theme="dark"]) .btn.ghost{ color: var(--cyan); }
 .event-visual:not([data-theme="dark"]) .btn.ghost:hover{ color: var(--yellow); }
 .event-visual:not([data-theme="dark"]) input, .event-visual:not([data-theme="dark"]) select{ background: #fff; }
-.event-visual:not([data-theme="dark"]) table.week thead th.today{ background: #bfdbfe; }
+.event-visual:not([data-theme="dark"]) table.week thead th.today{ background: #fde9c8; }
 .event-visual:not([data-theme="dark"]) .chip{ background: #fff; }
 .event-visual:not([data-theme="dark"]) tr.am{ --row: #92400e; --row-bg: #fff3cd; }
 .event-visual:not([data-theme="dark"]) tr.pm{ --row: #3730a3; --row-bg: #d9defc; }

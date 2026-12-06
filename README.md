@@ -90,6 +90,14 @@ Phần này dành cho việc tự sửa chữ, màu, thứ tự thẻ… trên m
 
 Mẹo tìm nhanh: trong VS Code bấm **Ctrl+P** gõ tên file để mở; trong file bấm **Ctrl+F** gõ tên (vd `APP_NAME`). Số dòng ghi bên dưới chỉ để tham khảo, có thể lệch khi code đổi.
 
+### Giao diện hiện tại
+
+- **Một thanh tiêu đề chung** (nền tối) ở mọi trang sau khi đăng nhập: logo, tên app, kỳ/giờ/năm, tên người dùng (bấm vào để mở Cài đặt), Đăng xuất. Code: `src/components/app_header.rs`.
+- **Menu chính**: TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ (chỉ quản trị viên). **Menu con** hiện dưới menu chính khi ở BẢO TRÌ (Tổng quan, Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử, Nhập / Xuất) và QUẢN TRỊ (Quét mail, Tài khoản & nhật ký). Chữ và thứ tự menu: `src/components/nav.rs`.
+- **Trang chủ** `/` nền tối. **Bảo trì, Lịch, Banquet, Quản trị** nền **trắng ấm** `#faf7f2`.
+- Màu phần Bảo trì: bảng `.theme-warm` trong `style/tailwind.css`. Màu phần Sự kiện: biến `--bg`, `--text`… trong `public/event-visual.css` (khối "giao diện sáng").
+- Trang Đăng nhập / Đổi mật khẩu giữ nền tối, không có thanh tiêu đề.
+
 ### Bảng tra nhanh
 
 Muốn đổi gì thì tìm dòng tương ứng: mở file (VS Code **Ctrl+P** gõ tên file), bấm **Ctrl+F** dán đoạn ở cột "Tìm đoạn này", sửa theo cột "Sửa thành", lưu (Ctrl+S) rồi xem lại ở `http://127.0.0.1:3000`. Số dòng chỉ để tham khảo.
@@ -119,8 +127,7 @@ Trong phần Bảo trì (nền sáng), tên màu trong code vẫn là tên cũ c
 | Nền mục menu chính đang chọn | `src/components/app_header.rs` (151) | `"bg-cyan-400/20 text-white"` | `"bg-orange-400/20 text-white"` | Hàng menu chính (mọi trang) |
 | Nền viên so sánh trong thẻ số | `src/home/kpi.rs` (134–135) | `bg-emerald-400/15` / `bg-orange-400/15` | `bg-green-400/15` / `bg-amber-400/15` | 4 thẻ số trang chủ |
 | Nền thẻ số trang Tổng quan | `src/components/cards.rs` (15) | `rounded-2xl border border-white/10 bg-slate-900/60 p-5` | `bg-slate-900/60` → `bg-slate-900/90` (màu thật theo `.theme-warm`) | Thẻ số `/dashboard` |
-| Nền các trang `/events` (sáng, mặc định) | `public/event-visual.css` (331–332) | `--bg: #eaf4ff;` / `--bg2: #d3e9ff;` | `--bg: #f1f5f9;` | Lịch, Banquet, Quản trị `/events…` (chế độ sáng) |
-| Nền các trang `/events` (giao diện tối, **không còn dùng**: đã bỏ nút ☾) | `public/event-visual.css` (3–4) | `--bg: #07040f;` / `--bg2: #0e0820;` | `--bg: #0a0f1c;` | `/events…` (chế độ tối) |
+| Nền các trang `/events` (trắng ấm) | `public/event-visual.css` (332–333) | `--bg: #faf7f2;` / `--bg2: #faf7f2;` | `--bg: #fffaf0;` (đổi cả `--bg2` cho khớp) | Lịch, Banquet, Quản trị, chi tiết, sân khấu `/events…` |
 
 #### B. Font chữ
 
@@ -142,8 +149,8 @@ Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã
 
 | Muốn đổi gì | Mở file (dòng) | Tìm đoạn này (Ctrl+F) | Sửa thành (ví dụ) | Ảnh hưởng tới đâu |
 |---|---|---|---|---|
-| Tên app góc trái trang chủ | `src/home/config.rs` (8) | `"TECH // VẬN HÀNH"` | `"KỸ THUẬT // KHÁCH SẠN"` | Thanh trên trang chủ |
-| Phụ đề cạnh tên app | `src/home/config.rs` (9) | `"// BẢO TRÌ & SỰ KIỆN"` | `"// PHÒNG KỸ THUẬT"` | Thanh trên trang chủ (ẩn trên điện thoại) |
+| Tên app góc trái thanh tiêu đề | `src/home/config.rs` (8) | `"TECH // VẬN HÀNH"` | `"KỸ THUẬT // KHÁCH SẠN"` | Thanh tiêu đề (mọi trang) |
+| Phụ đề cạnh tên app | `src/home/config.rs` (9) | `"// BẢO TRÌ & SỰ KIỆN"` | `"// PHÒNG KỸ THUẬT"` | Thanh tiêu đề, mọi trang (ẩn trên điện thoại) |
 | Chữ góc phải thanh đáy | `src/home/config.rs` (10) | `"TECH-GOP-NEW // TRANG CHỦ"` | `"KỸ THUẬT // TRANG CHỦ"` | Thanh đáy trang chủ |
 | Chữ góc trái thanh đáy | `src/home/mod.rs` (66) | `HỆ THỐNG ỔN ĐỊNH • CẬP NHẬT` | `ĐANG HOẠT ĐỘNG • CẬP NHẬT` (giữ nguyên `{}`) | Thanh đáy trang chủ |
 | Chữ "HOẠT ĐỘNG •" trên viên trạng thái | `src/components/app_header.rs` (110) | `"HOẠT ĐỘNG • "` | `"XIN CHÀO • "` | Thanh tiêu đề (mọi trang) |
@@ -152,7 +159,7 @@ Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã
 | Nhãn thẻ số 3 | `src/home/kpi.rs` (70) | `"CÔNG VIỆC QUÁ HẠN"` | `"VIỆC TRỄ HẠN"` | Thẻ số 3 |
 | Nhãn thẻ số 4 | `src/home/kpi.rs` (90) | `"TỈ LỆ HOÀN THÀNH NĂM {y}"` | `"HOÀN THÀNH NĂM {y}"` | Thẻ số 4 |
 | Chữ viên so sánh trong thẻ | `src/home/kpi.rs` (40, 65, 85, 104) | `"{} NHÓM"`, `"ĐÃ LÊN LỊCH TUẦN: {}"`, `"CHƯA XONG: {}"`, `"{} / {} VIỆC"` | vd `"{} NHÓM THIẾT BỊ"` (giữ `{}`) | Thẻ số (test có thể báo) |
-| Chữ khi chưa có dữ liệu | `src/home/kpi.rs` (53, 75, 95) | `"Chưa có kế hoạch năm {y}"`, `"Chưa có công việc năm {y}"` | `"Năm {y} chưa có kế hoạch"` | Thẻ số 2–4 khi trống |
+| Chữ khi chưa có dữ liệu | `src/home/kpi.rs` (53, 75, 95) | `"Chưa có kế hoạch năm {y}"`, `"Chưa có công việc năm {y}"` | `"Năm {y} chưa có kế hoạch"` | Thẻ số 2–4 khi trống (test có thể báo) |
 | Tiêu đề / mô tả / dòng đáy 6 ô | `src/home/config.rs` (37–42) | vd `"PHỄU BẢO TRÌ NĂM"`, `"Số thiết bị và tỉ trọng từng nhóm"`, `"SẮP CÓ: TASK-091"` | sửa chữ trong ngoặc kép | Từng ô (đổi dòng đáy thì test có thể báo) |
 | Chữ "SẮP CÓ" giữa ô | `src/home/widgets.rs` (85) | `"SẮP CÓ"` | `"ĐANG XÂY DỰNG"` | 6 ô |
 | Mục menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) | `src/components/nav.rs` (10–14) | `label: "BẢO TRÌ"` | `label: "BẢO DƯỠNG"` (không đổi `href`) | Hàng menu chính ở mọi trang |
@@ -181,8 +188,7 @@ Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã
 | Màu chữ thanh đáy | `src/home/mod.rs` (63) | `tracking-widest text-slate-500` | `tracking-widest text-slate-400` | Thanh đáy trang chủ |
 | Màu nhấn **xanh ngọc** trong thẻ/ô trang chủ | cả thư mục `src/home` | `cyan-` | dùng **Ctrl+Shift+H**: Find `cyan-`, Replace `sky-`, files to include `src/home` | Thẻ số, ô trang chủ (5 dòng), không đụng thanh tiêu đề và Bảo trì |
 | Màu nhấn **xanh ngọc** của thanh tiêu đề chung | `src/components/app_header.rs` | `cyan-` | như trên, files to include `src/components/app_header.rs` | Thanh tiêu đề ở **mọi trang** (6 dòng) |
-| Màu chữ `/events` (chế độ sáng) | `public/event-visual.css` (335–338) | `--text: #0f2747;`, `--cyan: #0369a1;`, `--pink: #1d4ed8;` | `--text: #111827;` | `/events…` chế độ sáng |
-| Màu chữ `/events` (chế độ tối) | `public/event-visual.css` (7, 9–10) | `--text: #e8e6ff;`, `--cyan: #05d9e8;`, `--pink: #ff2a6d;` | `--pink: #f97316;` | `/events…` chế độ tối |
+| Màu chữ `/events` | `public/event-visual.css` (336–339) | `--text: #1c1917;`, `--cyan: #0369a1;`, `--pink: #1d4ed8;` | `--text: #111827;` | `/events…` |
 
 ### 1. Đổi chữ trên trang chủ
 
@@ -190,7 +196,7 @@ File: `src/home/config.rs`
 
 | Chữ trên màn | Sửa ở |
 |---|---|
-| Tên góc trái "TECH // VẬN HÀNH" | `APP_NAME` (khoảng dòng 8) |
+| Tên góc trái thanh tiêu đề "TECH // VẬN HÀNH" | `APP_NAME` (khoảng dòng 8) |
 | Dòng phụ "// BẢO TRÌ & SỰ KIỆN" | `SUBTITLE` (dòng 9) |
 | Chữ góc phải thanh đáy | `FOOTER_RIGHT` (dòng 10) |
 | Tiêu đề, mô tả, dòng đáy của 6 ô (a)…(f) | `PANELS` (dòng 36–43), các trường `title`, `description`, `footer` |
@@ -244,7 +250,7 @@ File: `src/home/config.rs`
   - Đổi thứ tự: đổi chỗ các dòng.
 - **Thêm loại thẻ/ô mới** (số liệu mới) thì cần viết code và lấy dữ liệu: hãy nhờ bot.
 
-⚠️ Sau khi bớt thẻ/ô, đổi thứ tự hoặc dòng đáy của 6 ô, hay đổi nhãn thẻ "CẦN BẢO TRÌ THÁNG" / chữ viên so sánh trong `kpi.rs`, app vẫn chạy bình thường, nhưng **bộ kiểm tra tự động** (`cargo test`) **có thể** báo sai vì nó đang ghi nhớ cách sắp xếp cũ (test ở `src/home/config.rs` dòng 49–62 và `src/home/kpi.rs` dòng 184–210). Đổi thứ tự 4 thẻ số hay đổi các nhãn khác thường không bị báo. Nếu bị báo thì là chuyện bình thường: khi đẩy code, nhắn bot "cập nhật test trang chủ".
+⚠️ Sau khi bớt thẻ/ô, đổi thứ tự hoặc dòng đáy của 6 ô, hay đổi nhãn thẻ "CẦN BẢO TRÌ THÁNG" / chữ viên so sánh trong `kpi.rs`, chữ khi chưa có dữ liệu (`Chưa có…`), app vẫn chạy bình thường, nhưng **bộ kiểm tra tự động** (`cargo test`) **có thể** báo sai vì nó đang ghi nhớ cách sắp xếp cũ (test ở `src/home/config.rs` dòng 49–62 và `src/home/kpi.rs` dòng 184–210). Đổi thứ tự 4 thẻ số hay đổi các nhãn khác thường không bị báo. Nếu bị báo thì là chuyện bình thường: khi đẩy code, nhắn bot "cập nhật test trang chủ".
 
 ### 3. Đổi màu, cỡ chữ, khoảng cách
 
@@ -260,7 +266,7 @@ App dùng **Tailwind**: màu, cỡ và khoảng cách viết thẳng trong chữ
 | Màu nhãn xanh/cam trong thẻ | `src/home/kpi.rs` khoảng dòng 134–135 (`emerald` = xanh lá, `orange` = cam) |
 | Nền sáng phần Bảo trì | `src/components/layout.rs` dòng 23 (nền), `style/tailwind.css` khối `.theme-warm` (bảng màu) |
 | Nền thanh tiêu đề chung | `src/components/app_header.rs` dòng 29 |
-| Màu phần Sự kiện `/events` | `public/event-visual.css`: giao diện sáng (mặc định) từ dòng 327, giao diện tối dòng 2–17 (vd `--cyan`, `--pink`) |
+| Màu phần Sự kiện `/events` | `public/event-visual.css`: giao diện sáng (trắng ấm, luôn dùng) từ dòng 328, giao diện tối dòng 2–17 (vd `--cyan`, `--pink`) |
 
 Ví dụ đổi màu nhấn **xanh ngọc → xanh dương** chỉ ở trang chủ:
 
@@ -363,6 +369,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-06 | TASK-098 | /events, /events/banquet, /events/admin, /events/<id> | Nền trắng ấm cho phần Sự kiện (thay xanh dương); README thêm "Giao diện hiện tại"; sửa chữ tên app/phụ đề (nay ở mọi trang) | `public/event-visual.css`, `README.md` | Mở `/events` cạnh `/dashboard` → cùng màu nền |
 | 2026-12-06 | TASK-097 | mọi trang Bảo trì (cả `/settings`) | Thân trang đổi từ nền tối sang nền trắng ấm (`#faf7f2`), thẻ trắng, chữ nâu đen, màu nhấn đậm hơn; thanh tiêu đề, trang chủ, đăng nhập giữ nguyên | `style/tailwind.css` (khối `.theme-warm`), `src/components/layout.rs` | Mở `/dashboard`, `/equipment`, `/settings` → nền kem, chữ đọc rõ; mở `/` → vẫn tối |
 | 2026-12-06 | TASK-096 | mọi trang | Một thanh tiêu đề chung (như trang chủ) cho mọi trang; menu con cho BẢO TRÌ và QUẢN TRỊ; bỏ menu icon, tab đáy, thanh EVENT // VISUAL, nút sáng/tối | `src/components/app_header.rs`, `src/components/nav.rs`, `src/components/layout.rs`, `src/event_visual/app.rs` | Mở `/dashboard`, `/events`, `/settings` → cùng một thanh; mục menu sáng đúng khu |
 | 2026-12-06 | TASK-099 | /equipment, /maintenance/*, /settings, /import-export, /dashboard | Sửa lỗi bấm F5 / mở thẳng trang bị "đơ" (không bấm được); không đổi giao diện | `src/components/form.rs`, `src/pages/*.rs`, `src/components/settings_accounts.rs`, `src/components/export_links.rs` | Mở thẳng 127.0.0.1:3000/equipment, bấm F5, đổi ô lọc → bảng lọc lại |
