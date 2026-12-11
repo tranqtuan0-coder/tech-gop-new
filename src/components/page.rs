@@ -8,12 +8,13 @@ pub fn PageHeader(
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
     view! {
-        <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+        // Điện thoại: tiêu đề nhỏ hơn, ẩn dòng mô tả, khoảng cách hẹp để nhường chỗ cho nội dung chính
+        <div class="mb-3 flex flex-wrap items-end justify-between gap-2 sm:mb-6 sm:gap-4">
             <div>
-                <h1 class="text-3xl font-semibold tracking-tight text-white">{title}</h1>
-                <p class="mt-1 text-sm text-slate-400">{description}</p>
+                <h1 class="text-xl font-semibold tracking-tight text-white sm:text-3xl">{title}</h1>
+                <p class="mt-1 hidden text-sm text-slate-400 sm:block">{description}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-3">{children.map(|c| c())}</div>
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">{children.map(|c| c())}</div>
         </div>
     }
 }

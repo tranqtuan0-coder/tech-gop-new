@@ -13,13 +13,13 @@ Hệ thống gồm ba lớp:
 
 | Lớp | Là gì | Bật/tắt được? |
 |---|---|---|
-| **Lõi** | Đăng nhập, đổi mật khẩu, trang hub `/`, Cài đặt `/settings`, các hàm dùng chung (`current_user`, `current_month`, …) | Không. Để quản trị viên không tự khóa mình ra khỏi hệ thống |
+| **Lõi** | Đăng nhập, đổi mật khẩu, trang danh sách ứng dụng `/apps`, Cài đặt `/settings`, các hàm dùng chung (`current_user`, `current_month`, …) | Không. Để quản trị viên không tự khóa mình ra khỏi hệ thống |
 | **App** | Một nhóm trang + một nhóm hàm server. Hiện có 4: `maintenance`, `events`, `banquet`, `mail` | Có, và có vai trò được dùng |
 | **Tính năng** | Một phần nhỏ trong app (ví dụ "Sửa lịch tháng", "Đồng bộ Google Sheet") | Có, và có vai trò được dùng |
 
 Quy tắc quyết định (một chỗ duy nhất: `decide` trong `src/server/apps.rs`):
 
-1. **ADMIN luôn được vào và xem được mọi thứ**, kể cả app/tính năng đang tắt (công tắc chỉ dành cho người khác). Trên hub, app đang tắt vẫn hiện cho admin kèm nhãn "Đang tắt · chỉ quản trị viên thấy".
+1. **ADMIN luôn được vào và xem được mọi thứ**, kể cả app/tính năng đang tắt (công tắc chỉ dành cho người khác). Trên `/apps`, app đang tắt vẫn hiện cho admin kèm nhãn "Đang tắt · chỉ quản trị viên thấy".
 2. Mục đang **tắt** thì chặn mọi vai trò khác.
 3. Vai trò khác chỉ được vào nếu có trong danh sách `allowed_roles` của mục đó.
 4. Chưa biết người dùng (`None`, chưa đăng nhập): chỉ bị chặn khi mục tắt. Việc bắt đăng nhập do lớp `require_login` và các hàm `require_*` lo.
@@ -53,7 +53,7 @@ yêu cầu → security_layer → require_login → guard → route/hàm server
 3. Đọc `snapshot` (cài đặt mọi app và tính năng, cache 10 giây).
 4. Chỉ tra phiên đăng nhập khi **thật sự cần biết vai trò** (xem `open_to_all` / `open_from`). Mặc định hầu hết yêu cầu không phải tra thêm database.
 5. `decide` cho app, rồi cho tính năng. Bị chặn thì:
-   - **Trang**: chuyển hướng 303 tới `/?app=<khóa app>&why=off|role` (thêm `&feature=<khóa tính năng>` nếu bị chặn ở mức tính năng). Trang hub hiện thông báo.
+   - **Trang**: chuyển hướng 303 tới `/apps?app=<khóa app>&why=off|role` (thêm `&feature=<khóa tính năng>` nếu bị chặn ở mức tính năng). Trang hub hiện thông báo.
    - **Hàm server `/api/...`**: trả 403 kèm câu tiếng Việt.
 6. Nếu **không đọc được cài đặt** (lỗi database), `guard` **cho qua** (fail-open): các hàm phía sau cũng cần database nên sẽ tự báo lỗi. Đây là lựa chọn có chủ đích; nếu muốn an toàn hơn thì đổi thành chặn, nhưng khi database lỗi cả hệ thống cũng không dùng được.
 
@@ -76,7 +76,7 @@ Nguồn duy nhất: `src/apps.rs` (`APPS`, `ROUTE_RULES`). Phần dưới là b�
 `/events/banquet`→banquet, `/events/admin`→mail, `/events`→events, và `/dashboard`, `/overview`, `/equipment`, `/maintenance`, `/import-export`, `/export` → maintenance.
 `/api/<khóa app>/...` → app có khóa đó. Mọi đường dẫn khác (kể cả `/`, `/login`, `/settings`, `/api/<hàm lõi>`) là lõi.
 
-Trang chủ `/` giờ là **hub** (`src/pages/hub.rs`). Trang KPI cũ chuyển sang `/overview`.
+Trang chủ `/` là **Tổng quan KPI** (`src/home`), như trước khi có hub. Danh sách ứng dụng (hub) ở `/apps` (`src/pages/hub.rs`); `/overview` là đường dẫn cũ của Tổng quan, vẫn mở được.
 
 ---
 
@@ -129,7 +129,7 @@ Nguồn duy nhất: `src/apps.rs` (`FEATURES`, `FEATURE_FNS`, `FEATURE_ROUTES`).
 Ghi chú:
 - Tính năng nào có "Trang/đường dẫn" là `—` thì chỉ chặn ở mức hàm server (nút vẫn hiện nhưng bấm sẽ nhận lỗi).
 - `/events/admin` và `/import-export` **không gắn tính năng** nào ở mức trang (chỉ xét ở mức app). `/import-export` chứa cả nhập lẫn tải file nên chặn ở mức hàm server.
-- Hàm lõi không thuộc tính năng nào: `current_month` (thanh trên dùng chung), `current_user` (Event Visual), toàn bộ `auth.rs`, `settings.rs`, `sheet_sources.rs`, `apps.rs`.
+- Hàm lõi không thuộc tính năng nào: `current_month` (lấy tháng hiện tại; dùng ở trang lịch tháng và các nút tải file, không còn dùng ở thanh trên), `current_user` (Event Visual), toàn bộ `auth.rs`, `settings.rs`, `sheet_sources.rs`, `apps.rs`.
 - "Đồng bộ Google Sheet" nằm trong app Bảo trì (theo tiền tố mã nguồn), còn **quản lý nguồn Google Sheet** (thêm/sửa link sheet) vẫn ở lõi Cài đặt.
 
 ---
@@ -174,7 +174,7 @@ Hệ quả bắt buộc:
 
 | File | Việc |
 |---|---|
-| `src/pages/hub.rs` | Trang `/`: thẻ app mà người dùng được vào; thông báo khi bị chuyển về từ `/?app=…&why=…&feature=…` |
+| `src/pages/hub.rs` | Trang `/apps`: thẻ app mà người dùng được vào; thông báo khi bị chuyển về từ `/apps?app=…&why=…&feature=…` |
 | `src/components/settings_apps.rs` | Tab "Ứng dụng" trong Cài đặt (chỉ ADMIN): công tắc + ô chọn vai trò cho app, và cho từng tính năng bên dưới. Tính năng chỉ hiện ô vai trò từ `min_role` trở lên |
 | `src/state.rs` | `AppsContext` (kết quả `my_apps`), `app_visible` |
 | `src/components/nav.rs`, `app_header.rs` | Menu chính/phụ ẩn mục của app đang tắt hoặc không đủ quyền. Khi đang tải hoặc lỗi thì **vẫn hiện** (không giấu nhầm) |

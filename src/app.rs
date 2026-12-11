@@ -67,9 +67,11 @@ pub fn App() -> impl IntoView {
             // Đường dẫn không khớp route nào (và không phải file tĩnh) -> trang 404 trong khung giao diện
             <Routes fallback=|| view! { <Frame><NotFoundPage /></Frame> }>
                 // Hai trang này không có sidebar/header
-                // "/" là hub (phần lõi, luôn mở). Trang chủ KPI cũ thuộc app Bảo trì, chuyển sang /overview.
-                <Route path=path!("/") view=crate::pages::hub::HubPage/>
+                // "/" là trang Tổng quan (KPI) như cũ. Danh sách ứng dụng (hub) ở /apps; trên điện thoại chọn ứng dụng
+                // bằng nút dropdown ở thanh dưới cùng. /overview là đường dẫn cũ của Tổng quan, giữ lại để không gãy liên kết.
+                <Route path=path!("/") view=crate::home::HomePage/>
                 <Route path=path!("/overview") view=crate::home::HomePage/>
+                <Route path=path!("/apps") view=crate::pages::hub::HubPage/>
                 <Route path=path!("/login") view=LoginPage/>
                 <Route path=path!("/change-password") view=ChangePasswordPage/>
 

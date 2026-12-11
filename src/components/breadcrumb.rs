@@ -26,7 +26,7 @@ pub fn Breadcrumb() -> impl IntoView {
     };
 
     view! {
-        <nav class="mb-3 flex items-center gap-1 text-xs" aria-label="Breadcrumb">
+        <nav class="mb-3 hidden items-center gap-1 text-xs sm:flex" aria-label="Breadcrumb">
             {crumbs}
         </nav>
     }
