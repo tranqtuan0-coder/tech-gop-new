@@ -64,7 +64,7 @@ const ADMIN: &[&str] = &[
     "commit_sheet_sync",
     "list_apps_admin",
     "set_app_enabled",
-    "set_app_roles",
+    "set_app_roles", "set_feature_enabled", "set_feature_roles",
 ];
 
 struct ServerFn {

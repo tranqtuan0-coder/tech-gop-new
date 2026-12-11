@@ -17,7 +17,7 @@ use serde_json::json;
 use sqlx::types::Uuid;
 use sqlx::PgPool;
 
-use crate::apps::{self, APPS, ROLES};
+use crate::apps::{self, FeatureDef, APPS, FEATURES, ROLES};
 use crate::server::auth::{http, session};
 use crate::server::db;
 
@@ -35,9 +35,19 @@ impl Setting {
         Setting { enabled: true, allowed_roles: def.default_roles.iter().map(|r| r.to_string()).collect() }
     }
 
+    fn default_for_feature(def: &FeatureDef) -> Self {
+        Setting { enabled: true, allowed_roles: def.default_roles().iter().map(|r| r.to_string()).collect() }
+    }
+
     /// Mọi vai trò đều được dùng (khi đó khỏi cần tra phiên đăng nhập để biết vai trò).
     fn open_to_all(&self) -> bool {
-        ROLES.iter().all(|r| self.allowed_roles.iter().any(|a| a == r))
+        self.open_from("VIEWER")
+    }
+
+    /// Mọi vai trò từ `min` trở lên đều được dùng. Với tính năng, vai trò thấp hơn `min` đã bị chính hàm server
+    /// chặn nên không cần tra phiên đăng nhập chỉ để chặn thêm lần nữa.
+    fn open_from(&self, min: &str) -> bool {
+        apps::roles_at_least(min).iter().all(|r| self.allowed_roles.iter().any(|a| a == r))
     }
 }
 
@@ -65,7 +75,14 @@ pub fn decide(setting: &Setting, role: Option<&str>) -> Access {
 
 type SettingsMap = HashMap<String, Setting>;
 
-static CACHE: RwLock<Option<(Instant, SettingsMap)>> = RwLock::new(None);
+/// Cài đặt của mọi app và mọi tính năng, đọc cùng lúc để dùng chung một cache.
+#[derive(Clone, Default)]
+pub struct Snapshot {
+    pub apps: SettingsMap,
+    pub features: SettingsMap,
+}
+
+static CACHE: RwLock<Option<(Instant, Snapshot)>> = RwLock::new(None);
 
 fn invalidate() {
     if let Ok(mut c) = CACHE.write() {
@@ -73,27 +90,47 @@ fn invalidate() {
     }
 }
 
-/// Cài đặt của mọi app trong danh mục (app chưa có dòng trong database dùng mặc định).
-pub async fn settings(pool: &PgPool) -> Result<SettingsMap, sqlx::Error> {
+/// Cài đặt của mọi app và tính năng trong danh mục (mục chưa có dòng trong database dùng mặc định).
+pub async fn snapshot(pool: &PgPool) -> Result<Snapshot, sqlx::Error> {
     if let Ok(c) = CACHE.read() {
-        if let Some((at, map)) = c.as_ref() {
+        if let Some((at, snap)) = c.as_ref() {
             if at.elapsed() < CACHE_TTL {
-                return Ok(map.clone());
+                return Ok(snap.clone());
             }
         }
     }
-    let rows: Vec<(String, bool, Vec<String>)> =
+    let app_rows: Vec<(String, bool, Vec<String>)> =
         sqlx::query_as("SELECT app_key, enabled, allowed_roles FROM app_settings").fetch_all(pool).await?;
-    let mut map: SettingsMap = APPS.iter().map(|a| (a.key.to_string(), Setting::default_for(a))).collect();
-    for (key, enabled, allowed_roles) in rows {
-        if map.contains_key(&key) {
-            map.insert(key, Setting { enabled, allowed_roles });
+    let feature_rows: Vec<(String, bool, Vec<String>)> =
+        sqlx::query_as("SELECT feature_key, enabled, allowed_roles FROM feature_settings").fetch_all(pool).await?;
+    let mut snap = Snapshot {
+        apps: APPS.iter().map(|a| (a.key.to_string(), Setting::default_for(a))).collect(),
+        features: FEATURES.iter().map(|f| (f.key.to_string(), Setting::default_for_feature(f))).collect(),
+    };
+    for (key, enabled, allowed_roles) in app_rows {
+        if snap.apps.contains_key(&key) {
+            snap.apps.insert(key, Setting { enabled, allowed_roles });
+        }
+    }
+    for (key, enabled, allowed_roles) in feature_rows {
+        if snap.features.contains_key(&key) {
+            snap.features.insert(key, Setting { enabled, allowed_roles });
         }
     }
     if let Ok(mut c) = CACHE.write() {
-        *c = Some((Instant::now(), map.clone()));
+        *c = Some((Instant::now(), snap.clone()));
     }
-    Ok(map)
+    Ok(snap)
+}
+
+/// Cài đặt của mọi app trong danh mục.
+pub async fn settings(pool: &PgPool) -> Result<SettingsMap, sqlx::Error> {
+    Ok(snapshot(pool).await?.apps)
+}
+
+/// Cài đặt của mọi tính năng trong danh mục.
+pub async fn feature_settings(pool: &PgPool) -> Result<SettingsMap, sqlx::Error> {
+    Ok(snapshot(pool).await?.features)
 }
 
 /// Thêm dòng cài đặt mặc định cho app mới trong danh mục. Không đụng tới dòng đã có.
@@ -105,6 +142,16 @@ pub async fn ensure_defaults(pool: &PgPool) -> Result<(), sqlx::Error> {
             .bind(&roles)
             .execute(pool)
             .await?;
+    }
+    for f in FEATURES {
+        let roles: Vec<String> = f.default_roles().iter().map(|r| r.to_string()).collect();
+        sqlx::query(
+            "INSERT INTO feature_settings (feature_key, allowed_roles) VALUES ($1, $2) ON CONFLICT (feature_key) DO NOTHING",
+        )
+        .bind(f.key)
+        .bind(&roles)
+        .execute(pool)
+        .await?;
     }
     invalidate();
     Ok(())
@@ -225,28 +272,147 @@ pub async fn set_roles(pool: &PgPool, actor: Uuid, key: &str, roles: &[String]) 
     Ok(def.name)
 }
 
-fn blocked(path: &str, key: &str, why: Access) -> Response {
-    let name = apps::find(key).map(|a| a.name).unwrap_or(key);
+async fn current_feature(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    def: &FeatureDef,
+) -> Result<Setting, sqlx::Error> {
+    let row: Option<(bool, Vec<String>)> =
+        sqlx::query_as("SELECT enabled, allowed_roles FROM feature_settings WHERE feature_key = $1 FOR UPDATE")
+            .bind(def.key)
+            .fetch_optional(&mut **tx)
+            .await?;
+    Ok(match row {
+        Some((enabled, allowed_roles)) => Setting { enabled, allowed_roles },
+        None => Setting::default_for_feature(def),
+    })
+}
+
+async fn save_feature(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    actor: Uuid,
+    def: &FeatureDef,
+    before: &Setting,
+    after: &Setting,
+    summary: String,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO feature_settings (feature_key, enabled, allowed_roles, updated_by, updated_at) \
+         VALUES ($1, $2, $3, $4, now()) \
+         ON CONFLICT (feature_key) DO UPDATE SET enabled = EXCLUDED.enabled, allowed_roles = EXCLUDED.allowed_roles, \
+             updated_by = EXCLUDED.updated_by, updated_at = now()",
+    )
+    .bind(def.key)
+    .bind(after.enabled)
+    .bind(&after.allowed_roles)
+    .bind(actor)
+    .execute(&mut **tx)
+    .await?;
+    let view = |s: &Setting| json!({ "feature": def.key, "enabled": s.enabled, "allowed_roles": s.allowed_roles });
+    sqlx::query(
+        "INSERT INTO maintenance_history (user_id, entity_type, entity_id, action, summary, before_data, after_data) \
+         VALUES ($1, 'app', NULL, 'UPDATE', $2, $3, $4)",
+    )
+    .bind(actor)
+    .bind(summary)
+    .bind(view(before))
+    .bind(view(after))
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+fn find_feature(key: &str) -> Result<&'static FeatureDef, AppError> {
+    apps::find_feature(key).ok_or_else(|| AppError::Invalid("Không có tính năng này".into()))
+}
+
+fn feature_label(def: &FeatureDef) -> String {
+    let app = apps::find(def.app()).map(|a| a.name).unwrap_or(def.app());
+    format!("{app} › {}", def.name)
+}
+
+/// Bật/tắt một tính năng. Chỉ đổi đúng dòng của tính năng đó. Trả về tên tính năng.
+pub async fn set_feature_enabled(
+    pool: &PgPool,
+    actor: Uuid,
+    key: &str,
+    enabled: bool,
+) -> Result<&'static str, AppError> {
+    let def = find_feature(key)?;
+    let mut tx = pool.begin().await?;
+    let before = current_feature(&mut tx, def).await?;
+    if before.enabled != enabled {
+        let after = Setting { enabled, ..before.clone() };
+        let verb = if enabled { "Bật" } else { "Tắt" };
+        save_feature(&mut tx, actor, def, &before, &after, format!("{verb} tính năng {}", feature_label(def))).await?;
+    }
+    tx.commit().await?;
+    invalidate();
+    Ok(def.name)
+}
+
+/// Làm sạch vai trò của tính năng: như `clean_roles`, và bỏ vai trò thấp hơn mức tối thiểu của tính năng
+/// (công tắc chỉ thu hẹp được quyền, không mở rộng hơn những gì code cho phép).
+pub fn clean_feature_roles(def: &FeatureDef, input: &[String]) -> Result<Vec<String>, String> {
+    let allowed = def.default_roles();
+    Ok(clean_roles(input)?.into_iter().filter(|r| allowed.contains(&r.as_str())).collect())
+}
+
+/// Đặt vai trò được dùng tính năng. Quản trị viên luôn được dùng khi tính năng bật.
+pub async fn set_feature_roles(
+    pool: &PgPool,
+    actor: Uuid,
+    key: &str,
+    roles: &[String],
+) -> Result<&'static str, AppError> {
+    let def = find_feature(key)?;
+    let roles = clean_feature_roles(def, roles).map_err(AppError::Invalid)?;
+    let mut tx = pool.begin().await?;
+    let before = current_feature(&mut tx, def).await?;
+    if before.allowed_roles != roles {
+        let after = Setting { allowed_roles: roles.clone(), ..before.clone() };
+        let shown = if roles.is_empty() { "chỉ quản trị viên".to_string() } else { roles.join(", ") };
+        save_feature(&mut tx, actor, def, &before, &after, format!("Đổi quyền tính năng {}: {shown}", feature_label(def)))
+            .await?;
+    }
+    tx.commit().await?;
+    invalidate();
+    Ok(def.name)
+}
+
+/// Phản hồi khi bị chặn. `feature` là tính năng bị chặn (nếu chặn ở mức tính năng, không phải cả app).
+fn blocked(path: &str, key: &str, feature: Option<&FeatureDef>, why: Access) -> Response {
+    let app_name = apps::find(key).map(|a| a.name).unwrap_or(key);
     let reason = if why == Access::Disabled { "off" } else { "role" };
+    let what = match feature {
+        Some(f) => format!("Tính năng \"{}\" của {app_name}", f.name),
+        None => format!("Ứng dụng \"{app_name}\""),
+    };
     if path.starts_with("/api/") {
         let message = if why == Access::Disabled {
-            format!("Ứng dụng \"{name}\" đang tắt.")
+            format!("{what} đang tắt.")
         } else {
-            format!("Bạn không có quyền dùng ứng dụng \"{name}\".")
+            format!("Bạn không có quyền dùng: {what}.")
         };
         return (StatusCode::FORBIDDEN, message).into_response();
     }
-    Redirect::to(&format!("/?app={key}&why={reason}")).into_response()
+    let mut to = format!("/?app={key}&why={reason}");
+    if let Some(f) = feature {
+        to.push_str("&feature=");
+        to.push_str(f.key);
+    }
+    Redirect::to(&to).into_response()
 }
 
-/// Chặn trang và hàm server của app đang tắt (hoặc vai trò không được dùng). Đặt bên trong lớp đăng nhập.
+/// Chặn trang và hàm server của app (hoặc tính năng) đang tắt hoặc vai trò không được dùng.
+/// Đặt bên trong lớp đăng nhập. Xét app trước, rồi mới xét tính năng.
 pub async fn guard(request: Request, next: Next) -> Response {
     let path = request.uri().path().to_string();
     let Some(key) = apps::app_for_path(&path) else {
         return next.run(request).await;
     };
+    let feature = apps::feature_for_path(&path).and_then(apps::find_feature);
     let pool = db::pool();
-    let map = match settings(pool).await {
+    let snap = match snapshot(pool).await {
         Ok(m) => m,
         Err(e) => {
             // Không đọc được cài đặt thì cho qua: các hàm phía sau cũng cần database và sẽ tự báo lỗi.
@@ -254,11 +420,14 @@ pub async fn guard(request: Request, next: Next) -> Response {
             return next.run(request).await;
         }
     };
-    let Some(setting) = map.get(key) else {
+    let Some(app_setting) = snap.apps.get(key) else {
         return next.run(request).await;
     };
+    let feature_setting = feature.and_then(|f| snap.features.get(f.key));
     // Chỉ tra phiên đăng nhập khi thật sự cần biết vai trò.
-    let role = if setting.enabled && !setting.open_to_all() {
+    let needs_role = (app_setting.enabled && !app_setting.open_to_all())
+        || feature.zip(feature_setting).is_some_and(|(f, s)| s.enabled && !s.open_from(f.min_role));
+    let role = if needs_role {
         match http::session_token(request.headers()) {
             Some(token) => match session::lookup(pool, &token).await {
                 Ok(user) => user.map(|u| u.role.as_str().to_string()),
@@ -272,10 +441,17 @@ pub async fn guard(request: Request, next: Next) -> Response {
     } else {
         None
     };
-    match decide(setting, role.as_deref()) {
-        Access::Allowed => next.run(request).await,
-        why => blocked(&path, key, why),
+    match decide(app_setting, role.as_deref()) {
+        Access::Allowed => {}
+        why => return blocked(&path, key, None, why),
     }
+    if let (Some(def), Some(setting)) = (feature, feature_setting) {
+        match decide(setting, role.as_deref()) {
+            Access::Allowed => {}
+            why => return blocked(&path, key, Some(def), why),
+        }
+    }
+    next.run(request).await
 }
 
 #[cfg(test)]
@@ -316,5 +492,29 @@ mod tests {
         assert_eq!(clean_roles(&v(&["viewer", "ADMIN", "viewer"])).unwrap(), v(&["ADMIN", "VIEWER"]));
         assert_eq!(clean_roles(&[]).unwrap(), Vec::<String>::new());
         assert!(clean_roles(&v(&["ROOT"])).is_err());
+    }
+
+    #[test]
+    fn feature_roles_never_exceed_the_minimum() {
+        let v = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let edit = apps::find_feature("maintenance.equipment_edit").unwrap();
+        assert_eq!(clean_feature_roles(edit, &v(&["VIEWER", "EDITOR"])).unwrap(), v(&["EDITOR"]));
+        let sync = apps::find_feature("maintenance.sheet_sync").unwrap();
+        assert_eq!(clean_feature_roles(sync, &v(&["EDITOR", "VIEWER"])).unwrap(), Vec::<String>::new());
+        assert!(clean_feature_roles(sync, &v(&["ROOT"])).is_err());
+    }
+
+    #[test]
+    fn open_from_ignores_roles_below_the_minimum() {
+        let s = setting(true, &["ADMIN", "EDITOR"]);
+        assert!(s.open_from("EDITOR"));
+        assert!(!s.open_from("VIEWER"));
+        assert!(setting(true, &["ADMIN"]).open_from("ADMIN"));
+    }
+
+    #[test]
+    fn default_feature_setting_follows_min_role() {
+        let f = apps::find_feature("maintenance.history_edit").unwrap();
+        assert_eq!(Setting::default_for_feature(f), setting(true, &["ADMIN", "EDITOR"]));
     }
 }

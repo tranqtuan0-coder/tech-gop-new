@@ -78,6 +78,11 @@ async fn app_hub_toggles_apps_independently() {
         .route("/events", get(ok))
         .route("/events/banquet", get(ok))
         .route("/events/admin", get(ok))
+        .route("/events/{id}", get(ok))
+        .route("/events/{id}/stage", get(ok))
+        .route("/import-export", get(ok))
+        .route("/api/maintenance/save_execution123", post(ok))
+        .route("/api/maintenance/preview_sheet_sync123", post(ok))
         .route("/api/maintenance/list_equipment123", post(ok))
         .route("/api/events/load_week123", post(ok))
         .route("/api/banquet/load_banquet123", post(ok))
@@ -157,4 +162,83 @@ async fn app_hub_toggles_apps_independently() {
     apps::ensure_defaults(&pool).await.unwrap();
     let map = apps::settings(&pool).await.unwrap();
     assert_eq!(map["banquet"].allowed_roles, vec!["EDITOR".to_string()]);
+
+    // 8. Công tắc theo tính năng
+    let fmap = apps::feature_settings(&pool).await.unwrap();
+    assert_eq!(fmap.len(), maintenance_dashboard::apps::FEATURES.len());
+    assert!(fmap.values().all(|f| f.enabled));
+    assert_eq!(fmap["maintenance.history_edit"].allowed_roles, vec!["ADMIN".to_string(), "EDITOR".to_string()]);
+    assert_eq!(fmap["maintenance.sheet_sync"].allowed_roles, vec!["ADMIN".to_string()]);
+    assert_eq!(fmap["maintenance.overview"].allowed_roles.len(), 3);
+
+    // 8a. Tắt "Xem thiết bị": chỉ đúng tính năng này bị chặn, kể cả với quản trị viên
+    let audit_before: i64 = sqlx::query_scalar("SELECT count(*) FROM maintenance_history WHERE entity_type = 'app'")
+        .fetch_one(&pool).await.unwrap();
+    apps::set_feature_enabled(&pool, admin_id, "maintenance.equipment_view", false).await.unwrap();
+    for tok in [&admin_tok, &editor_tok, &viewer_tok] {
+        let (s, loc) = c.status("GET", "/equipment/A1", tok).await;
+        assert_eq!((s, loc.as_str()), (303, "/?app=maintenance&why=off&feature=maintenance.equipment_view"));
+        assert_eq!(c.status("POST", "/api/maintenance/list_equipment123", tok).await.0, 403);
+        // các tính năng khác của cùng app và các app khác vẫn chạy
+        assert_eq!(c.status("GET", "/dashboard", tok).await.0, 200);
+        assert_eq!(c.status("GET", "/import-export", tok).await.0, 200);
+        assert_eq!(c.status("GET", "/events", tok).await.0, 200);
+        assert_eq!(c.status("POST", "/api/events/load_week123", tok).await.0, 200);
+    }
+    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &editor_tok).await.0, 200);
+    apps::set_feature_enabled(&pool, admin_id, "maintenance.equipment_view", true).await.unwrap();
+    assert_eq!(c.status("GET", "/equipment/A1", &viewer_tok).await.0, 200);
+
+    // 8b. Đổi vai trò: bỏ EDITOR khỏi "Ghi nhận thực hiện" thì chỉ quản trị viên còn dùng được
+    apps::set_feature_roles(&pool, admin_id, "maintenance.history_edit", &[]).await.unwrap();
+    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &editor_tok).await.0, 403);
+    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &admin_tok).await.0, 200);
+    apps::set_feature_roles(&pool, admin_id, "maintenance.history_edit", &["EDITOR".to_string()]).await.unwrap();
+    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &editor_tok).await.0, 200);
+
+    // 8c. Không mở rộng quyền vượt mức code cho phép: VIEWER bị bỏ khỏi tính năng EDITOR trở lên
+    apps::set_feature_roles(&pool, admin_id, "maintenance.history_edit", &["EDITOR".to_string(), "VIEWER".to_string()])
+        .await
+        .unwrap();
+    let fmap = apps::feature_settings(&pool).await.unwrap();
+    assert_eq!(fmap["maintenance.history_edit"].allowed_roles, vec!["EDITOR".to_string()]);
+    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &viewer_tok).await.0, 403);
+    // Đồng bộ Google Sheet chỉ dành cho quản trị viên: thử cấp cho EDITOR thì bị bỏ, EDITOR vẫn không mở được
+    apps::set_feature_roles(&pool, admin_id, "maintenance.sheet_sync", &["EDITOR".to_string()]).await.unwrap();
+    assert_eq!(c.status("POST", "/api/maintenance/preview_sheet_sync123", &editor_tok).await.0, 403);
+    assert_eq!(c.status("POST", "/api/maintenance/preview_sheet_sync123", &admin_tok).await.0, 200);
+
+    // 8d. Trang chi tiết và màn hình sân khấu là hai tính năng riêng
+    apps::set_feature_enabled(&pool, admin_id, "events.stage", false).await.unwrap();
+    assert_eq!(c.status("GET", "/events/7/stage", &viewer_tok).await.0, 303);
+    assert_eq!(c.status("GET", "/events/7", &viewer_tok).await.0, 200);
+    assert_eq!(c.status("GET", "/events", &viewer_tok).await.0, 200);
+    apps::set_feature_enabled(&pool, admin_id, "events.stage", true).await.unwrap();
+
+    // 8e. Tắt cả app thắng tính năng: chuyển hướng ở mức app, không nêu tính năng
+    apps::set_enabled(&pool, admin_id, "events", false).await.unwrap();
+    let (s, loc) = c.status("GET", "/events/7/stage", &admin_tok).await;
+    assert_eq!((s, loc.as_str()), (303, "/?app=events&why=off"));
+    apps::set_enabled(&pool, admin_id, "events", true).await.unwrap();
+
+    // 8f. Dữ liệu sai bị từ chối
+    assert!(apps::set_feature_enabled(&pool, admin_id, "khong.co", false).await.is_err());
+    assert!(apps::set_feature_roles(&pool, admin_id, "events.week", &["ROOT".to_string()]).await.is_err());
+
+    // 8g. Nhật ký: đúng số thay đổi thật; đặt lại đúng giá trị cũ không ghi thêm
+    let audit_after: i64 = sqlx::query_scalar("SELECT count(*) FROM maintenance_history WHERE entity_type = 'app'")
+        .fetch_one(&pool).await.unwrap();
+    // tắt+bật equipment_view (2), history_edit: []→(đổi)→[EDITOR]→[EDITOR,VIEWER] lọc còn [EDITOR] (không đổi) = 2,
+    // sheet_sync (1), events.stage tắt+bật (2), app events tắt+bật (2)
+    assert_eq!(audit_after - audit_before, 2 + 2 + 1 + 2 + 2);
+    apps::set_feature_enabled(&pool, admin_id, "events.stage", true).await.unwrap();
+    let audit_same: i64 = sqlx::query_scalar("SELECT count(*) FROM maintenance_history WHERE entity_type = 'app'")
+        .fetch_one(&pool).await.unwrap();
+    assert_eq!(audit_same, audit_after);
+
+    // 8h. Khởi động lại không ghi đè cài đặt tính năng đã đổi
+    apps::ensure_defaults(&pool).await.unwrap();
+    let fmap = apps::feature_settings(&pool).await.unwrap();
+    assert!(fmap["maintenance.sheet_sync"].allowed_roles.is_empty(), "vai trò thấp hơn mức tối thiểu đã bị bỏ");
+    assert_eq!(fmap["maintenance.history_edit"].allowed_roles, vec!["EDITOR".to_string()]);
 }

@@ -120,3 +120,41 @@ fn every_server_function_has_the_prefix_of_its_app() {
     }
     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
 }
+
+/// App ghi trong `#[server(prefix = "/api/<app>")]`, nếu có.
+fn prefix_app(attr: &str) -> Option<&str> {
+    attr.split("prefix = \"/api/").nth(1)?.split('"').next()
+}
+
+/// Mỗi hàm server của một app phải thuộc đúng một tính năng của chính app đó, để công tắc tính năng không bỏ sót
+/// hàm nào và không chặn nhầm sang app khác.
+#[test]
+fn every_app_function_belongs_to_a_feature_of_the_same_app() {
+    use maintenance_dashboard::apps::{find_feature, FEATURE_FNS};
+
+    let fns = all_server_functions();
+    let mut problems = Vec::new();
+    for f in &fns {
+        let Some(app) = prefix_app(&f.attr) else { continue };
+        if f.name.ends_with(|c: char| c.is_ascii_digit()) {
+            problems.push(format!("{}: tên hàm tận cùng bằng số, sẽ bị nhầm với mã hash trong đường dẫn", f.name));
+        }
+        let hits: Vec<_> = FEATURE_FNS.iter().filter(|(n, _)| *n == f.name).collect();
+        match hits.as_slice() {
+            [] => problems.push(format!("{}: chưa thuộc tính năng nào (thêm vào FEATURE_FNS trong src/apps.rs)", f.name)),
+            [(_, key)] => match find_feature(key) {
+                Some(def) if def.app() == app => {}
+                Some(def) => problems.push(format!("{}: prefix app {app} nhưng tính năng {} thuộc {}", f.name, key, def.app())),
+                None => problems.push(format!("{}: tính năng {key} không tồn tại", f.name)),
+            },
+            _ => problems.push(format!("{}: nằm trong FEATURE_FNS nhiều lần", f.name)),
+        }
+    }
+    // Ngược lại: không có dòng thừa trỏ tới hàm không còn tồn tại
+    for (name, key) in FEATURE_FNS {
+        if !fns.iter().any(|f| f.name == *name && prefix_app(&f.attr).is_some()) {
+            problems.push(format!("FEATURE_FNS: {name} -> {key} không có hàm server tương ứng"));
+        }
+    }
+    assert!(problems.is_empty(), "\n{}", problems.join("\n"));
+}
