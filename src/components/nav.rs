@@ -3,15 +3,18 @@ pub struct Section {
     pub label: &'static str,
     pub href: &'static str,
     pub admin_only: bool,
+    /// App sở hữu mục này (ẩn khi app tắt hoặc người dùng không có quyền). `None` = phần lõi.
+    pub app: Option<&'static str>,
 }
 
 /// Main menu. Edit labels here; do not change `href`.
 pub const SECTIONS: [Section; 5] = [
-    Section { label: "TRANG CHỦ", href: "/", admin_only: false },
-    Section { label: "BẢO TRÌ", href: "/dashboard", admin_only: false },
-    Section { label: "LỊCH", href: "/events", admin_only: false },
-    Section { label: "BANQUET", href: "/events/banquet", admin_only: false },
-    Section { label: "QUẢN TRỊ", href: "/events/admin", admin_only: true },
+    Section { label: "TRANG CHỦ", href: "/", admin_only: false, app: None },
+    Section { label: "BẢO TRÌ", href: "/dashboard", admin_only: false, app: Some("maintenance") },
+    Section { label: "LỊCH", href: "/events", admin_only: false, app: Some("events") },
+    Section { label: "BANQUET", href: "/events/banquet", admin_only: false, app: Some("banquet") },
+    // Gồm cả Cài đặt (phần lõi, luôn có) nên không gắn với app nào; mục "Quét mail" bên trong tự lọc theo app.
+    Section { label: "QUẢN TRỊ", href: "/events/admin", admin_only: true, app: None },
 ];
 
 pub struct SubItem {
@@ -52,7 +55,7 @@ pub fn active_section(path: &str) -> Option<usize> {
     if is_active(p, "/events") {
         return Some(2);
     }
-    if ["/dashboard", "/equipment", "/maintenance", "/import-export"]
+    if ["/dashboard", "/overview", "/equipment", "/maintenance", "/import-export"]
         .iter()
         .any(|h| is_active(p, h))
     {
@@ -83,6 +86,7 @@ pub fn breadcrumb(path: &str) -> Vec<&'static str> {
     }
     match path {
         "/dashboard" => vec!["Tổng quan"],
+        "/overview" => vec!["Bảo trì", "Tổng quan KPI"],
         "/equipment" => vec!["Thiết bị"],
         "/maintenance/annual" => vec!["Bảo trì", "Kế hoạch năm"],
         "/maintenance/monthly" => vec!["Bảo trì", "Lịch tháng"],

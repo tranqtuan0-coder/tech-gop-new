@@ -53,6 +53,12 @@ async fn main() {
         std::process::exit(1);
     }
 
+    // Thêm cài đặt mặc định cho app mới trong danh mục (không đụng tới app đã có)
+    if let Err(e) = maintenance_dashboard::server::apps::ensure_defaults(&pool).await {
+        eprintln!("Không thể khởi tạo cài đặt ứng dụng: {e}");
+        std::process::exit(1);
+    }
+
     // Dọn các phiên đăng nhập hết hạn và nhật ký đăng nhập quá cũ
     if let Ok(n) = session::purge_expired(&pool).await {
         if n > 0 {
@@ -109,6 +115,8 @@ async fn main() {
             move || shell(leptos_options.clone())
         })
         .fallback(leptos_axum::file_and_error_handler(shell))
+        // Chặn trang/hàm server của app đang tắt. Đặt TRONG lớp đăng nhập: người chưa đăng nhập vẫn về /login trước.
+        .layer(middleware::from_fn(maintenance_dashboard::server::apps::guard))
         // Chưa đăng nhập thì mọi trang (trừ /login, /healthz và file tĩnh) đều bị chuyển về /login
         .layer(middleware::from_fn(require_login))
         // Lớp ngoài cùng: chặn yêu cầu ghi từ trang khác (CSRF) và gắn tiêu đề bảo mật cho mọi phản hồi

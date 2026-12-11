@@ -21,6 +21,7 @@ pub mod nav;
 pub mod page;
 pub mod segmented;
 pub mod settings_accounts;
+pub mod settings_apps;
 pub mod slow_hint;
 pub mod settings_logs;
 pub mod settings_sheets;

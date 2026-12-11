@@ -130,7 +130,7 @@ SELECT
 
 /// Số liệu tổng quan theo năm và tháng. `month = None` nghĩa là tháng hiện tại (giờ Việt Nam).
 /// Mọi vai trò đã đăng nhập đều được xem.
-#[server(name = GetDashboardData)]
+#[server(name = GetDashboardData, prefix = "/api/maintenance")]
 pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardData, ServerFnError> {
     use chrono::{Datelike, Duration, NaiveDate};
 

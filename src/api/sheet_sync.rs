@@ -145,7 +145,7 @@ async fn run_sync(actor: sqlx::types::Uuid, source_id: String, commit: bool) -> 
 }
 
 /// Xem trước: đọc sheet, chạy thử toàn bộ rồi hoàn tác. Chưa ghi gì vào database.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn preview_sheet_sync(source_id: String) -> Result<SyncPreview, ServerFnError> {
     use crate::api::auth::require_admin;
 
@@ -156,7 +156,7 @@ pub async fn preview_sheet_sync(source_id: String) -> Result<SyncPreview, Server
 }
 
 /// Đồng bộ thật. Đọc lại sheet và kiểm tra lại từ đầu (sheet có thể đã đổi từ lúc xem trước).
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn commit_sheet_sync(source_id: String) -> Result<SyncPreview, ServerFnError> {
     use crate::api::auth::require_admin;
 
@@ -167,7 +167,7 @@ pub async fn commit_sheet_sync(source_id: String) -> Result<SyncPreview, ServerF
 }
 
 /// Danh sách sửa chữa đã đồng bộ (mới nhất trước). `search` lọc theo tên, tình trạng, nguyên nhân, ID, vị trí.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn list_repairs(search: String) -> Result<Vec<RepairItem>, ServerFnError> {
     use crate::api::auth::require_user;
     use crate::server::db;
@@ -229,7 +229,7 @@ pub async fn list_repairs(search: String) -> Result<Vec<RepairItem>, ServerFnErr
 }
 
 /// Lịch sử bảo trì đã đồng bộ của một thiết bị (theo mã thiết bị, không phân biệt hoa thường).
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn equipment_maintenance_log(code: String) -> Result<Vec<MaintenanceLogItem>, ServerFnError> {
     use crate::api::auth::require_user;
     use crate::server::db;

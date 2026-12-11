@@ -227,7 +227,7 @@ pub(crate) fn push_filters(qb: &mut sqlx::QueryBuilder<'_, sqlx::Postgres>, f: &
 pub const FROM_CLAUSE: &str = " FROM equipment e JOIN equipment_groups g ON g.id = e.group_id";
 
 /// Danh sách thiết bị đã lọc, sắp xếp, phân trang. Mọi vai trò đã đăng nhập đều được xem.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn list_equipment(filter: EquipmentFilter) -> Result<EquipmentRows, ServerFnError> {
     use sqlx::types::Uuid;
     use sqlx::{Postgres, QueryBuilder};
@@ -287,7 +287,7 @@ pub async fn list_equipment(filter: EquipmentFilter) -> Result<EquipmentRows, Se
 }
 
 /// Các giá trị có thể chọn trong ô lọc (và danh sách nhóm cho form thêm/sửa).
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn equipment_filter_options() -> Result<FilterOptions, ServerFnError> {
     use crate::api::auth::require_user;
     use crate::server::db;
@@ -319,7 +319,7 @@ pub async fn equipment_filter_options() -> Result<FilterOptions, ServerFnError> 
 
 /// Chi tiết một thiết bị theo mã: thông tin, kế hoạch năm, lịch tuần, lịch sử thay đổi.
 /// Trả về `None` nếu không có thiết bị đó (hoặc đã bị ẩn).
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn get_equipment_detail(code: String) -> Result<Option<EquipmentDetail>, ServerFnError> {
     use chrono::{Duration, NaiveDate};
     use sqlx::types::Uuid;
@@ -425,7 +425,7 @@ pub async fn get_equipment_detail(code: String) -> Result<Option<EquipmentDetail
 }
 
 /// Thêm thiết bị. Chỉ Editor và Admin.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn create_equipment(input: EquipmentInput) -> Result<MutationResult, ServerFnError> {
     use crate::api::auth::require_editor;
     use crate::server::db;
@@ -447,7 +447,7 @@ pub async fn create_equipment(input: EquipmentInput) -> Result<MutationResult, S
 }
 
 /// Sửa thiết bị. Chỉ Editor và Admin. `version` là phiên bản lúc mở form.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn update_equipment(
     id: String,
     version: i64,
@@ -478,7 +478,7 @@ pub async fn update_equipment(
 }
 
 /// Ẩn thiết bị (không xóa). Chỉ Editor và Admin.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn hide_equipment(id: String, version: i64) -> Result<MutationResult, ServerFnError> {
     use sqlx::types::Uuid;
 

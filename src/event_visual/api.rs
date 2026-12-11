@@ -83,27 +83,27 @@ pub async fn current_user() -> Result<Option<UserInfo>, ServerFnError> {
     crate::event_visual::server::auth::current_user().await
 }
 
-#[server]
+#[server(prefix = "/api/events")]
 pub async fn load_week(year: Option<i32>, week: Option<u32>) -> Result<WeekView, ServerFnError> {
     crate::event_visual::server::auth::require_user().await?;
     crate::event_visual::server::events::week_view(year, week).await
 }
 
-#[server]
+#[server(prefix = "/api/events")]
 pub async fn get_event(id: i64) -> Result<EventDetail, ServerFnError> {
     crate::event_visual::server::auth::require_user().await?;
     crate::event_visual::server::events::get_event(id).await
 }
 
 /// Quét hộp thư thủ công. `since` (YYYY-MM-DD, có thể để trống) buộc quét lại từ ngày đó.
-#[server]
+#[server(prefix = "/api/mail")]
 pub async fn scan_mail(since: String) -> Result<ScanReport, ServerFnError> {
     crate::event_visual::server::auth::require_admin().await?;
     crate::event_visual::server::mail::scan(since, None).await
 }
 
 /// Nút làm mới ở trang lịch: chỉ mail mới trong 3 ngày gần đây.
-#[server]
+#[server(prefix = "/api/mail")]
 pub async fn refresh_mail() -> Result<ScanReport, ServerFnError> {
     crate::event_visual::server::auth::require_admin().await?;
     crate::event_visual::server::mail::scan(String::new(), Some(3)).await
@@ -133,19 +133,19 @@ pub struct StageView {
     pub sources: Vec<String>,
 }
 
-#[server]
+#[server(prefix = "/api/events")]
 pub async fn get_stage(id: i64) -> Result<StageView, ServerFnError> {
     crate::event_visual::server::auth::require_user().await?;
     crate::event_visual::server::events::get_stage(id).await
 }
 
 // Thêm server function load_banquet() vào api.rs
-#[server]
+#[server(prefix = "/api/banquet")]
 pub async fn load_banquet() -> Result<Vec<Vec<String>>, ServerFnError> {
     crate::event_visual::server::auth::require_user().await?;
     crate::event_visual::server::banquet::fetch_rows().await
 }
-#[server]
+#[server(prefix = "/api/banquet")]
 pub async fn load_banquet_week(
     year: Option<i32>,
     week: Option<u32>,
@@ -155,7 +155,7 @@ pub async fn load_banquet_week(
 }
 
 /// Đọc lại Google Sheet và lưu vào Neon (chỉ admin).
-#[server]
+#[server(prefix = "/api/banquet")]
 pub async fn sync_banquet() -> Result<String, ServerFnError> {
     crate::event_visual::server::auth::require_admin().await?;
     let n = crate::event_visual::server::banquet::sync().await?;
