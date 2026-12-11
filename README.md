@@ -25,7 +25,7 @@ tech-gop-app
 | `/maintenance/annual` | Kế hoạch bảo trì năm |
 | `/maintenance/monthly` | Lịch bảo trì tháng |
 | `/maintenance/history` | Lịch sử bảo trì |
-| `/settings` | Quản trị tài khoản chung |
+| `/settings` | Quản trị tài khoản chung, nhật ký, nguồn Google Sheet (tab cuối, chỉ ADMIN) |
 | `/events` | Lịch sự kiện |
 | `/events/:id` | Chi tiết sự kiện |
 | `/events/:id/stage` | Mô phỏng sân khấu |
@@ -336,6 +336,43 @@ Nhắn bot trong nhóm Code Together khi muốn:
 - terminal báo lỗi đỏ mà hoàn tác vẫn không hết.
 
 Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.0.0.1:3000/maintenance/monthly`), tên khối (vd "thẻ số thứ 2", "ô (c)"), muốn thành thế nào, và tài khoản đang đăng nhập là ADMIN/EDITOR/VIEWER.
+
+## Nguồn Google Sheet (Cài đặt) — hướng dẫn sử dụng
+
+Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**, **lịch sử bảo trì** và **sửa chữa**, rồi kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
+
+**Chuẩn bị một lần (người cài đặt hệ thống):**
+- Trên Render đã có biến `GOOGLE_SA_KEY_JSON` (khóa Service Account). Thiếu khóa thì đầu tab hiện khung vàng báo chưa đọc được khóa.
+- Dự án Google Cloud của khóa đã bật **Google Sheets API**.
+- Mỗi file phải là **Google Sheet gốc**. File Excel (.xlsx) tải lên Drive thì mở ra, chọn Tệp → Lưu dưới dạng Google Trang tính, rồi dùng file mới.
+
+**Cách thêm một nguồn:**
+1. Vào **Cài đặt → Nguồn Google Sheet**. Đầu tab có khung ghi **email Service Account** (bôi đen để chép).
+2. Mở file Google Sheet → **Chia sẻ** → thêm email đó với quyền **Người xem (Viewer)**.
+3. Bấm **+ Thêm nguồn** và điền:
+   - **Loại dữ liệu:** Danh sách thiết bị / Lịch sử bảo trì / Sửa chữa.
+   - **Nhãn:** tên gọi tự đặt, không trùng nhãn khác (tối đa 60 ký tự).
+   - **ID hoặc đường link:** dán nguyên link `https://docs.google.com/spreadsheets/d/…` hoặc chỉ phần ID.
+   - **Tên tab / vùng đọc:** `A:Z` (tab đầu tiên) hoặc ghi rõ tên tab, ví dụ `Sheet1!A:Z`. Tên tab có dấu cách thì ghi trong dấu nháy đơn, ví dụ `'Danh sách'!A:Z`.
+   - **Hàng tiêu đề:** số dòng chứa tên cột (thường là 1). Ghi 0 nếu sheet không có dòng tiêu đề.
+4. Bấm **Kiểm tra kết nối** (kiểm tra được cả khi chưa lưu). Thành công sẽ hiện các cột đọc được (A: tiêu đề…) và vài dòng mẫu. Xem đúng cột, đúng dữ liệu thì bấm **Lưu**.
+5. Với nguồn đã lưu, bấm **Kiểm tra kết nối** ngay trên thẻ bất cứ lúc nào. Kết quả lần gần nhất được ghi lại kèm giờ.
+
+**Nút trên mỗi thẻ:** **Sửa** (đổi nhãn, ID, vùng đọc…), **Tắt/Bật** (tạm dừng, không mất khai báo), **Xóa** (chỉ xóa khai báo trong ứng dụng, file Google Sheet và dữ liệu đã có trong ứng dụng không bị ảnh hưởng).
+
+**Khi báo lỗi, làm gì:**
+
+| Thông báo | Nguyên nhân và cách xử lý |
+|---|---|
+| "Sheet chưa được chia sẻ cho Service Account…" | Chưa chia sẻ file cho email Service Account. Làm bước 2 rồi kiểm tra lại |
+| "Dự án Google Cloud … chưa bật Google Sheets API" | Bật Google Sheets API trong dự án Google Cloud của khóa. Chia sẻ lại sheet **không** hết lỗi này |
+| "File này là Excel (.xlsx)…" | Chuyển sang Google Sheet gốc như phần chuẩn bị |
+| "Không tìm thấy sheet có ID…" | Sai ID hoặc link. Dán lại nguyên link từ thanh địa chỉ |
+| "Tên tab hoặc vùng đọc không đúng" | Tên tab sai chính tả hoặc đã đổi tên. Kiểm tra lại ô vùng đọc |
+| "Khóa Service Account … thiếu hoặc sai" | Kiểm tra biến `GOOGLE_SA_KEY_JSON` trên Render |
+| "Sheet không có dữ liệu trong vùng…" | Vùng đọc trống. Kiểm tra tab và vùng |
+
+**Lưu ý an toàn:** repo này công khai, nên **không ghi Sheet ID thật vào code hay vào file SQL**. Chỉ nhập ID trên màn hình này. Mỗi lần thêm, sửa, bật/tắt, xóa nguồn đều ghi vào **Nhật ký thay đổi** (đối tượng "Nguồn Google Sheet"). Có thể quản lý bằng SQL trên Neon qua `docs/sql/sheet_sources.sql`, nhưng cách này không ghi nhật ký nên nên ưu tiên giao diện.
 
 ## Neon + Render
 
