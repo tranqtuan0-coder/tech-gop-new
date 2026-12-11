@@ -54,20 +54,24 @@ impl Setting {
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Access {
     Allowed,
-    /// App đang tắt: không ai vào được, kể cả quản trị viên (muốn dùng phải bật lại trong Cài đặt).
+    /// Đang tắt: mọi người bị chặn, trừ quản trị viên (quản trị viên vẫn xem và dùng được).
     Disabled,
     /// App đang bật nhưng vai trò này không được dùng.
     Forbidden,
 }
 
-/// Quyết định truy cập. `role = None` (chưa biết người dùng) chỉ bị chặn khi app tắt; việc bắt đăng nhập
-/// do lớp đăng nhập và các hàm `require_*` lo.
+/// Quyết định truy cập. Quản trị viên luôn được vào, kể cả khi mục đang tắt (công tắc chỉ dành cho người khác).
+/// `role = None` (chưa biết người dùng) chỉ bị chặn khi mục tắt; việc bắt đăng nhập do lớp đăng nhập và các
+/// hàm `require_*` lo.
 pub fn decide(setting: &Setting, role: Option<&str>) -> Access {
+    if role == Some("ADMIN") {
+        return Access::Allowed;
+    }
     if !setting.enabled {
         return Access::Disabled;
     }
     match role {
-        None | Some("ADMIN") => Access::Allowed,
+        None => Access::Allowed,
         Some(r) if setting.allowed_roles.iter().any(|a| a == r) => Access::Allowed,
         Some(_) => Access::Forbidden,
     }
@@ -425,8 +429,10 @@ pub async fn guard(request: Request, next: Next) -> Response {
     };
     let feature_setting = feature.and_then(|f| snap.features.get(f.key));
     // Chỉ tra phiên đăng nhập khi thật sự cần biết vai trò.
-    let needs_role = (app_setting.enabled && !app_setting.open_to_all())
-        || feature.zip(feature_setting).is_some_and(|(f, s)| s.enabled && !s.open_from(f.min_role));
+    // Mục đang tắt cũng cần biết vai trò, vì quản trị viên vẫn được vào.
+    let needs_role = !app_setting.enabled
+        || !app_setting.open_to_all()
+        || feature.zip(feature_setting).is_some_and(|(f, s)| !s.enabled || !s.open_from(f.min_role));
     let role = if needs_role {
         match http::session_token(request.headers()) {
             Some(token) => match session::lookup(pool, &token).await {
@@ -463,11 +469,12 @@ mod tests {
     }
 
     #[test]
-    fn disabled_blocks_everyone_including_admin() {
+    fn disabled_blocks_everyone_except_admin() {
         let s = setting(false, &["ADMIN", "EDITOR", "VIEWER"]);
-        for role in [None, Some("ADMIN"), Some("EDITOR"), Some("VIEWER")] {
+        for role in [None, Some("EDITOR"), Some("VIEWER")] {
             assert_eq!(decide(&s, role), Access::Disabled, "{role:?}");
         }
+        assert_eq!(decide(&s, Some("ADMIN")), Access::Allowed, "quản trị viên luôn được xem");
     }
 
     #[test]

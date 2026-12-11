@@ -13,6 +13,8 @@ pub struct AppCard {
     pub description: String,
     pub icon: String,
     pub href: String,
+    /// `false` = app đang tắt; chỉ quản trị viên nhận được thẻ này (để xem và dùng, các vai trò khác không thấy).
+    pub enabled: bool,
 }
 
 /// Một app trong màn quản trị (kể cả app đang tắt).
@@ -67,6 +69,7 @@ pub async fn my_apps() -> Result<Vec<AppCard>, ServerFnError> {
             description: a.description.into(),
             icon: a.icon.into(),
             href: a.href.into(),
+            enabled: map.get(a.key).is_some_and(|s| s.enabled),
         })
         .collect())
 }
