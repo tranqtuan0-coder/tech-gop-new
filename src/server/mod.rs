@@ -8,4 +8,6 @@ pub mod export;
 pub mod import;
 pub mod monthly;
 pub mod security;
+pub mod sheet_sources;
+pub mod sheets;
 pub mod weeks;

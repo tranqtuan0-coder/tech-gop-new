@@ -50,6 +50,13 @@ const ADMIN: &[&str] = &[
     "list_export_log",
     "unlock_account_login",
     "list_login_log",
+    "list_sheet_sources",
+    "create_sheet_source",
+    "update_sheet_source",
+    "set_sheet_source_active",
+    "delete_sheet_source",
+    "test_sheet_source",
+    "sheet_account_info",
 ];
 
 struct ServerFn {
