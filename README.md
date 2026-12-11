@@ -25,7 +25,7 @@ tech-gop-app
 | `/maintenance/annual` | Kế hoạch bảo trì năm |
 | `/maintenance/monthly` | Lịch bảo trì tháng |
 | `/maintenance/history` | Lịch sử bảo trì |
-| `/settings` | Quản trị tài khoản chung |
+| `/settings` | Quản trị tài khoản chung, nhật ký, nguồn Google Sheet (tab cuối, chỉ ADMIN) |
 | `/events` | Lịch sự kiện |
 | `/events/:id` | Chi tiết sự kiện |
 | `/events/:id/stage` | Mô phỏng sân khấu |
@@ -337,6 +337,43 @@ Nhắn bot trong nhóm Code Together khi muốn:
 
 Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.0.0.1:3000/maintenance/monthly`), tên khối (vd "thẻ số thứ 2", "ô (c)"), muốn thành thế nào, và tài khoản đang đăng nhập là ADMIN/EDITOR/VIEWER.
 
+## Nguồn Google Sheet (Cài đặt) — hướng dẫn sử dụng
+
+Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**, **lịch sử bảo trì** và **sửa chữa**, rồi kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
+
+**Chuẩn bị một lần (người cài đặt hệ thống):**
+- Trên Render đã có biến `GOOGLE_SA_KEY_JSON` (khóa Service Account). Thiếu khóa thì đầu tab hiện khung vàng báo chưa đọc được khóa.
+- Dự án Google Cloud của khóa đã bật **Google Sheets API**.
+- Mỗi file phải là **Google Sheet gốc**. File Excel (.xlsx) tải lên Drive thì mở ra, chọn Tệp → Lưu dưới dạng Google Trang tính, rồi dùng file mới.
+
+**Cách thêm một nguồn:**
+1. Vào **Cài đặt → Nguồn Google Sheet**. Đầu tab có khung ghi **email Service Account** (bôi đen để chép).
+2. Mở file Google Sheet → **Chia sẻ** → thêm email đó với quyền **Người xem (Viewer)**.
+3. Bấm **+ Thêm nguồn** và điền:
+   - **Loại dữ liệu:** Danh sách thiết bị / Lịch sử bảo trì / Sửa chữa.
+   - **Nhãn:** tên gọi tự đặt, không trùng nhãn khác (tối đa 60 ký tự).
+   - **ID hoặc đường link:** dán nguyên link `https://docs.google.com/spreadsheets/d/…` hoặc chỉ phần ID.
+   - **Tên tab / vùng đọc:** `A:Z` (tab đầu tiên) hoặc ghi rõ tên tab, ví dụ `Sheet1!A:Z`. Tên tab có dấu cách thì ghi trong dấu nháy đơn, ví dụ `'Danh sách'!A:Z`.
+   - **Hàng tiêu đề:** số dòng chứa tên cột (thường là 1). Ghi 0 nếu sheet không có dòng tiêu đề.
+4. Bấm **Kiểm tra kết nối** (kiểm tra được cả khi chưa lưu). Thành công sẽ hiện các cột đọc được (A: tiêu đề…) và vài dòng mẫu. Xem đúng cột, đúng dữ liệu thì bấm **Lưu**.
+5. Với nguồn đã lưu, bấm **Kiểm tra kết nối** ngay trên thẻ bất cứ lúc nào. Kết quả lần gần nhất được ghi lại kèm giờ.
+
+**Nút trên mỗi thẻ:** **Sửa** (đổi nhãn, ID, vùng đọc…), **Tắt/Bật** (tạm dừng, không mất khai báo), **Xóa** (chỉ xóa khai báo trong ứng dụng, file Google Sheet và dữ liệu đã có trong ứng dụng không bị ảnh hưởng).
+
+**Khi báo lỗi, làm gì:**
+
+| Thông báo | Nguyên nhân và cách xử lý |
+|---|---|
+| "Sheet chưa được chia sẻ cho Service Account…" | Chưa chia sẻ file cho email Service Account. Làm bước 2 rồi kiểm tra lại |
+| "Dự án Google Cloud … chưa bật Google Sheets API" | Bật Google Sheets API trong dự án Google Cloud của khóa. Chia sẻ lại sheet **không** hết lỗi này |
+| "File này là Excel (.xlsx)…" | Chuyển sang Google Sheet gốc như phần chuẩn bị |
+| "Không tìm thấy sheet có ID…" | Sai ID hoặc link. Dán lại nguyên link từ thanh địa chỉ |
+| "Tên tab hoặc vùng đọc không đúng" | Tên tab sai chính tả hoặc đã đổi tên. Kiểm tra lại ô vùng đọc |
+| "Khóa Service Account … thiếu hoặc sai" | Kiểm tra biến `GOOGLE_SA_KEY_JSON` trên Render |
+| "Sheet không có dữ liệu trong vùng…" | Vùng đọc trống. Kiểm tra tab và vùng |
+
+**Lưu ý an toàn:** repo này công khai, nên **không ghi Sheet ID thật vào code hay vào file SQL**. Chỉ nhập ID trên màn hình này. Mỗi lần thêm, sửa, bật/tắt, xóa nguồn đều ghi vào **Nhật ký thay đổi** (đối tượng "Nguồn Google Sheet"). Có thể quản lý bằng SQL trên Neon qua `docs/sql/sheet_sources.sql`, nhưng cách này không ghi nhật ký nên nên ưu tiên giao diện.
+
 ## Neon + Render
 
 **Khuyến nghị tạo database Neon mới, trống, dành riêng cho bản hợp nhất.** Hai dự án gốc có lịch sử SQLx migration và bảng `users/sessions` khác cấu trúc. Không trỏ bản hợp nhất vào database Event Visual cũ hoặc database đang có migration history chưa đối chiếu; làm vậy có thể gây xung đột migration. Dữ liệu cũ cần được sao lưu và chuyển riêng sau khi đối chiếu schema.
@@ -372,6 +409,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-11 | TASK-104 | /settings, tab "Nguồn Google Sheet" (chỉ ADMIN) | Màn hình quản lý 3 loại nguồn Google Sheet: hiện email Service Account để chia sẻ sheet, thêm/sửa (dán ID hoặc link), bật/tắt, xoá, nút "Kiểm tra kết nối" (cả khi chưa lưu) kèm tiêu đề cột và dòng mẫu. Báo riêng khi Google Sheets API chưa bật và khi file là .xlsx; kiểm tra chỉ đọc thử vài dòng đầu thay vì cả vùng | `src/components/settings_sheets.rs`, `src/pages/settings.rs`, `src/server/sheets.rs`, `src/api/sheet_sources.rs` | Vào Cài đặt → Nguồn Google Sheet, thêm 3 nguồn, chia sẻ sheet cho email hiện ở đầu tab rồi bấm Kiểm tra kết nối |
 | 2026-12-10 | TASK-103 | (nền, chưa có giao diện) | Bảng `sheet_sources` (migration 0009) lưu 3 loại nguồn Google Sheet cho dữ liệu bảo trì; code đọc Google tách ra `server/sheets.rs` (BANQUET dùng lại, hành vi giữ nguyên); 7 hàm ADMIN thêm/sửa/bật-tắt/xoá/kiểm tra kết nối (trả tiêu đề cột + 3 dòng mẫu); lời báo lỗi dễ hiểu; file SQL cho Neon. Chưa ghi dữ liệu bảo trì nào | `migrations/0009_sheet_sources.sql`, `src/server/{sheets,sheet_sources}.rs`, `src/api/sheet_sources.rs`, `src/event_visual/server/banquet.rs`, `docs/sql/sheet_sources.sql` | Chạy từng khối trong `docs/sql/sheet_sources.sql` trên Neon (khối 1 xem danh sách); "⟳ ĐỒNG BỘ" ở /events/banquet vẫn chạy như cũ |
 | 2026-12-06 | TASK-102 | mọi trang; hộp "Cập nhật kết quả" ở /maintenance/history | Thanh xanh mảnh ở mép trên khi đang tải (lúc mở trang và lúc chuyển trang), dòng "Đang kết nối cơ sở dữ liệu…" khi chờ lâu, băng "Ứng dụng gặp lỗi… Tải lại trang" nếu trang bị lỗi; hộp Cập nhật kết quả báo "Không có thay đổi nào để lưu" ngay trong tầm nhìn; pool database đóng kết nối rỗi trước khi Neon ngủ | `src/app.rs`, `src/lib.rs`, `src/browser.rs`, `src/components/{slow_hint,equipment_table,execution_forms}.rs`, `src/server/db.rs`, `style/tailwind.css` | Chuyển trang bằng menu: thanh xanh chạy ở trên cùng; mở hộp Cập nhật trên dòng đã Hoàn thành, bấm Lưu không đổi gì: thấy thông báo ngay |
 | 2026-12-06 | TASK-101 | /equipment, /equipment/<mã>, /maintenance/history, /maintenance/monthly | Dọn cảnh báo Console "đọc dữ liệu ngoài Suspense" ở các hộp thoại (Thêm/Sửa thiết bị, Cập nhật kết quả, Lưu lịch tuần, Đối soát); không đổi giao diện | `src/pages/equipment.rs`, `equipment_detail.rs`, `history.rs`, `monthly.rs` | Mở thẳng /equipment, bấm "Thêm thiết bị": hộp thoại hiện đủ nhóm, Console không cảnh báo |
