@@ -38,6 +38,8 @@ pub enum SheetError {
     BadKey,
     Network,
     Empty,
+    /// ID sheet hoặc vùng đọc bị để trống (cấu hình chưa điền).
+    NotConfigured,
     /// Dự án Google Cloud của khóa chưa bật Google Sheets API.
     ApiDisabled,
     /// File là Excel (.xlsx) lưu trên Drive, không phải Google Sheet gốc.
@@ -120,6 +122,9 @@ pub fn classify(status: u16, body: &str) -> SheetError {
         && (body.contains("not supported for this document") || body.contains("FAILED_PRECONDITION"))
     {
         SheetError::NotGoogleSheet
+    } else if status == 400 && body.trim_start().starts_with('<') {
+        // Google trả trang HTML (không phải JSON) khi địa chỉ gọi bị hỏng, thường do vùng đọc sai ký tự
+        SheetError::BadRange
     } else if status == 403 || body.contains("PERMISSION_DENIED") {
         SheetError::NotShared
     } else if status == 404 {
@@ -145,6 +150,7 @@ pub fn user_message(e: &SheetError, sheet_id: &str, range: &str, sa_email: Optio
         SheetError::BadKey => "Khóa Service Account (GOOGLE_SA_KEY_JSON) thiếu hoặc sai.".to_string(),
         SheetError::Network => "Không kết nối được Google. Thử lại sau.".to_string(),
         SheetError::Empty => format!("Sheet không có dữ liệu trong vùng {range}"),
+        SheetError::NotConfigured => "Chưa điền ID Google Sheet hoặc vùng đọc (ô còn trống).".to_string(),
         SheetError::ApiDisabled => {
             "Dự án Google Cloud của khóa này chưa bật Google Sheets API. Bật API đó rồi thử lại (chia sẻ lại sheet sẽ không hết lỗi)."
                 .to_string()
@@ -217,6 +223,10 @@ pub fn column_letter(index: usize) -> String {
 
 /// Read one range. Rows are returned as Google gives them (ragged).
 pub async fn fetch_values(sheet_id: &str, range: &str) -> Result<Vec<Vec<String>>, SheetError> {
+    // ID hoặc vùng trống làm địa chỉ gọi bị hỏng (".../spreadsheets//values/"), Google trả trang HTML 400 khó hiểu
+    if sheet_id.trim().is_empty() || range.trim().is_empty() {
+        return Err(SheetError::NotConfigured);
+    }
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()
@@ -242,7 +252,12 @@ pub async fn fetch_values(sheet_id: &str, range: &str) -> Result<Vec<Vec<String>
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        tracing::warn!("sheets: read error {status}: {}", cut(&body, 300));
+        let shown = if body.trim_start().starts_with('<') {
+            "(trang HTML, thường do ID hoặc vùng đọc sai hoặc để trống)".to_string()
+        } else {
+            cut(&body, 300)
+        };
+        tracing::warn!("sheets: read error {status}: {shown}");
         return Err(classify(status.as_u16(), &body));
     }
     let v: ValuesResp = resp.json().await.map_err(|_| SheetError::Other(200))?;
@@ -307,6 +322,20 @@ mod tests {
         // Không được bảo người dùng share lại khi lỗi là API chưa bật
         assert!(!user_message(&SheetError::ApiDisabled, ID, "A:Z", Some("sa@x.iam")).contains("sa@x.iam"));
         assert!(user_message(&SheetError::NotGoogleSheet, ID, "A:Z", None).contains(".xlsx"));
+    }
+
+    #[test]
+    fn html_400_means_bad_url_and_empty_config_is_caught() {
+        assert_eq!(classify(400, "<!DOCTYPE html><html lang=\"vi\">"), SheetError::BadRange);
+        assert_eq!(classify(400, "  <html>"), SheetError::BadRange);
+        assert!(user_message(&SheetError::NotConfigured, "", "", None).contains("còn trống"));
+    }
+
+    #[tokio::test]
+    async fn empty_id_or_range_never_calls_google() {
+        assert_eq!(fetch_values("", "A:Z").await.unwrap_err(), SheetError::NotConfigured);
+        assert_eq!(fetch_values("  ", "A:Z").await.unwrap_err(), SheetError::NotConfigured);
+        assert_eq!(fetch_values("1AbCdEfGhIjKlMnOpQrStUv", "").await.unwrap_err(), SheetError::NotConfigured);
     }
 
     #[test]

@@ -377,6 +377,10 @@ python -c "import json;print(json.dumps(json.load(open('secrets/google-sa.json')
 
 rồi dán kết quả vào: `GOOGLE_SA_KEY_JSON='{...}'`.
 
+**Đường dẫn Windows trong `.env`:** dấu `\` làm `.env` đọc lỗi và app coi như chưa có khóa. Viết bằng dấu gạch xuôi: `GOOGLE_SA_KEY_FILE=E:/techover/secrets/google-sa.json` (hoặc bọc nháy đơn nếu muốn giữ dấu `\`: `GOOGLE_SA_KEY_FILE='E:\techover\secrets\google-sa.json'`). Nháy kép cũng bị lỗi. Sửa `.env` xong phải khởi động lại app.
+
+**Khi bấm "ĐỒNG BỘ" ở /events/banquet bị lỗi:** xem cửa sổ chạy app (log). Khóa đọc được rồi mà vẫn lỗi 400 thì thường là `GOOGLE_SHEET_ID` hoặc `GOOGLE_SHEET_RANGE` trong `.env` còn **trống** hoặc sai tên tab. Điền ID sheet BANQUET và vùng đọc (ví dụ `BANQUET!A:G`), rồi khởi động lại app. Log sẽ ghi rõ "Chưa cấu hình GOOGLE_SHEET_ID…" nếu ô còn trống.
+
 **Kiểm tra khóa dùng được:** vào Cài đặt → Nguồn Google Sheet. Thấy khung có email Service Account là app đọc được khóa; thấy khung vàng "Chưa đọc được khóa" là khóa thiếu hoặc sai định dạng.
 
 **Bảo mật khóa:**

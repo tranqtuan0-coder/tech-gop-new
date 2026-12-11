@@ -7,8 +7,12 @@ use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
 const COLS: [usize; 5] = [2, 3, 4, 6, 5];
 
 pub async fn fetch_rows() -> Result<Vec<Vec<String>>, ServerFnError> {
-    let sheet_id = std::env::var("GOOGLE_SHEET_ID").map_err(internal)?;
-    let range = std::env::var("GOOGLE_SHEET_RANGE").map_err(internal)?;
+    // Biến để trống (như trong .env.example) cũng coi là chưa cấu hình
+    let env = |k: &str| std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+    let sheet_id = env("GOOGLE_SHEET_ID")
+        .ok_or_else(|| internal("Chưa cấu hình GOOGLE_SHEET_ID (ID Google Sheet của lịch BANQUET) trong .env hoặc Environment"))?;
+    let range = env("GOOGLE_SHEET_RANGE")
+        .ok_or_else(|| internal("Chưa cấu hình GOOGLE_SHEET_RANGE (tên tab/vùng đọc, ví dụ BANQUET!A:G) trong .env hoặc Environment"))?;
     let values = crate::server::sheets::fetch_values(&sheet_id, &range)
         .await
         .map_err(|e| internal(format!("đọc Google Sheet lỗi: {e:?}")))?;
