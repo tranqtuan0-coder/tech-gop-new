@@ -27,12 +27,13 @@ ORDER BY kind, sort_order, label;
 --    kind:  equipment       = danh sách thiết bị
 --           maintenance_log = lịch sử bảo trì
 --           repair_log      = lịch sử sửa chữa
+--           banquet         = lịch BANQUET (phân hệ Sự kiện; vùng đọc ví dụ BANQUET!A:G)
 --    SHEET_ID: lấy từ link  https://docs.google.com/spreadsheets/d/<SHEET_ID>/edit
 --    NHÃN: tối đa 60 ký tự, không trùng nhãn khác.
 --    Nhớ chia sẻ sheet (quyền Người xem) cho email Service Account của app.
 -- ---------------------------------------------------------------------------
 INSERT INTO sheet_sources (kind, label, sheet_id, sheet_range, header_row)
-VALUES ('<equipment|maintenance_log|repair_log>', '<NHÃN>', '<SHEET_ID>', 'A:Z', 1)
+VALUES ('<equipment|maintenance_log|repair_log|banquet>', '<NHÃN>', '<SHEET_ID>', 'A:Z', 1)
 RETURNING id;
 
 

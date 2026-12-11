@@ -6,13 +6,35 @@ use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
 /// C=DATE, D=TIME, E=SỰ KIỆN, G=SẢNH, F=SỐ LƯỢNG KHÁCH
 const COLS: [usize; 5] = [2, 3, 4, 6, 5];
 
+/// Nguồn lịch BANQUET khai báo ở Cài đặt > Nguồn Google Sheet (loại "banquet", đang bật, cái đầu tiên).
+async fn banquet_source() -> Result<Option<(String, String)>, ServerFnError> {
+    sqlx::query_as::<_, (String, String)>(
+        "SELECT sheet_id, sheet_range FROM sheet_sources \
+         WHERE kind = 'banquet' AND is_active ORDER BY sort_order, created_at LIMIT 1",
+    )
+    .fetch_optional(&pool())
+    .await
+    .map_err(internal)
+}
+
 pub async fn fetch_rows() -> Result<Vec<Vec<String>>, ServerFnError> {
-    // Biến để trống (như trong .env.example) cũng coi là chưa cấu hình
-    let env = |k: &str| std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
-    let sheet_id = env("GOOGLE_SHEET_ID")
-        .ok_or_else(|| internal("Chưa cấu hình GOOGLE_SHEET_ID (ID Google Sheet của lịch BANQUET) trong .env hoặc Environment"))?;
-    let range = env("GOOGLE_SHEET_RANGE")
-        .ok_or_else(|| internal("Chưa cấu hình GOOGLE_SHEET_RANGE (tên tab/vùng đọc, ví dụ BANQUET!A:G) trong .env hoặc Environment"))?;
+    // Ưu tiên nguồn khai báo trên màn hình Cài đặt; không có thì dùng GOOGLE_SHEET_ID/RANGE trong .env (dự phòng).
+    // Biến để trống cũng coi là chưa cấu hình.
+    let (sheet_id, range) = match banquet_source().await? {
+        Some(src) => src,
+        None => {
+            let env = |k: &str| std::env::var(k).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+            match (env("GOOGLE_SHEET_ID"), env("GOOGLE_SHEET_RANGE")) {
+                (Some(id), Some(range)) => (id, range),
+                _ => {
+                    return Err(internal(
+                        "Chưa có nguồn Lịch BANQUET: vào Cài đặt > Nguồn Google Sheet > Thêm nguồn (loại Lịch BANQUET), \
+                         hoặc đặt GOOGLE_SHEET_ID và GOOGLE_SHEET_RANGE trong .env",
+                    ))
+                }
+            }
+        }
+    };
     let values = crate::server::sheets::fetch_values(&sheet_id, &range)
         .await
         .map_err(|e| internal(format!("đọc Google Sheet lỗi: {e:?}")))?;

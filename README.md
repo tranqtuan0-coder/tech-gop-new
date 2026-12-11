@@ -379,7 +379,7 @@ rồi dán kết quả vào: `GOOGLE_SA_KEY_JSON='{...}'`.
 
 **Đường dẫn Windows trong `.env`:** dấu `\` làm `.env` đọc lỗi và app coi như chưa có khóa. Viết bằng dấu gạch xuôi: `GOOGLE_SA_KEY_FILE=E:/techover/secrets/google-sa.json` (hoặc bọc nháy đơn nếu muốn giữ dấu `\`: `GOOGLE_SA_KEY_FILE='E:\techover\secrets\google-sa.json'`). Nháy kép cũng bị lỗi. Sửa `.env` xong phải khởi động lại app.
 
-**Khi bấm "ĐỒNG BỘ" ở /events/banquet bị lỗi:** xem cửa sổ chạy app (log). Khóa đọc được rồi mà vẫn lỗi 400 thì thường là `GOOGLE_SHEET_ID` hoặc `GOOGLE_SHEET_RANGE` trong `.env` còn **trống** hoặc sai tên tab. Điền ID sheet BANQUET và vùng đọc (ví dụ `BANQUET!A:G`), rồi khởi động lại app. Log sẽ ghi rõ "Chưa cấu hình GOOGLE_SHEET_ID…" nếu ô còn trống.
+**Khi bấm "ĐỒNG BỘ" ở /events/banquet bị lỗi:** xem cửa sổ chạy app (log). Khóa đọc được rồi mà vẫn lỗi thì thường là chưa khai báo nguồn **Lịch BANQUET** hoặc vùng đọc sai tên tab. Vào Cài đặt → Nguồn Google Sheet → thêm nguồn Lịch BANQUET (ID, vùng đọc `BANQUET!A:G`) rồi bấm Kiểm tra kết nối. Log sẽ ghi rõ "Chưa có nguồn Lịch BANQUET…" nếu chưa khai báo.
 
 **Kiểm tra khóa dùng được:** vào Cài đặt → Nguồn Google Sheet. Thấy khung có email Service Account là app đọc được khóa; thấy khung vàng "Chưa đọc được khóa" là khóa thiếu hoặc sai định dạng.
 
@@ -390,7 +390,7 @@ rồi dán kết quả vào: `GOOGLE_SA_KEY_JSON='{...}'`.
 
 ## Nguồn Google Sheet (Cài đặt) — hướng dẫn sử dụng
 
-Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**, **lịch sử bảo trì** và **sửa chữa**, rồi kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
+Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**, **lịch sử bảo trì**, **sửa chữa** và **lịch BANQUET**, rồi kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
 
 **Chuẩn bị một lần (người cài đặt hệ thống):**
 - Trên Render đã có biến `GOOGLE_SA_KEY_JSON` (khóa Service Account). Thiếu khóa thì đầu tab hiện khung vàng báo chưa đọc được khóa.
@@ -401,13 +401,15 @@ Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**,
 1. Vào **Cài đặt → Nguồn Google Sheet**. Đầu tab có khung ghi **email Service Account** (bôi đen để chép).
 2. Mở file Google Sheet → **Chia sẻ** → thêm email đó với quyền **Người xem (Viewer)**.
 3. Bấm **+ Thêm nguồn** và điền:
-   - **Loại dữ liệu:** Danh sách thiết bị / Lịch sử bảo trì / Sửa chữa.
+   - **Loại dữ liệu:** Danh sách thiết bị / Lịch sử bảo trì / Sửa chữa / Lịch BANQUET.
    - **Nhãn:** tên gọi tự đặt, không trùng nhãn khác (tối đa 60 ký tự).
    - **ID hoặc đường link:** dán nguyên link `https://docs.google.com/spreadsheets/d/…` hoặc chỉ phần ID.
    - **Tên tab / vùng đọc:** `A:Z` (tab đầu tiên) hoặc ghi rõ tên tab, ví dụ `Sheet1!A:Z`. Tên tab có dấu cách thì ghi trong dấu nháy đơn, ví dụ `'Danh sách'!A:Z`.
    - **Hàng tiêu đề:** số dòng chứa tên cột (thường là 1). Ghi 0 nếu sheet không có dòng tiêu đề.
 4. Bấm **Kiểm tra kết nối** (kiểm tra được cả khi chưa lưu). Thành công sẽ hiện các cột đọc được (A: tiêu đề…) và vài dòng mẫu. Xem đúng cột, đúng dữ liệu thì bấm **Lưu**.
 5. Với nguồn đã lưu, bấm **Kiểm tra kết nối** ngay trên thẻ bất cứ lúc nào. Kết quả lần gần nhất được ghi lại kèm giờ.
+
+**Lịch BANQUET (không cần sửa `.env`):** thêm một nguồn loại **Lịch BANQUET** với vùng đọc ví dụ `BANQUET!A:G` (đúng tên tab trong file; app đọc cột C=ngày, D=giờ, E=sự kiện, F=số khách, G=sảnh, hàng tiêu đề không dùng). Nút **⟳ ĐỒNG BỘ** ở `/events/banquet` sẽ dùng nguồn đang bật đầu tiên của loại này. Chưa khai báo thì mới dùng `GOOGLE_SHEET_ID` và `GOOGLE_SHEET_RANGE` trong `.env` (phương án dự phòng). Cần migration 0010 (app tự chạy khi khởi động).
 
 **Nút trên mỗi thẻ:** **Sửa** (đổi nhãn, ID, vùng đọc…), **Tắt/Bật** (tạm dừng, không mất khai báo), **Xóa** (chỉ xóa khai báo trong ứng dụng, file Google Sheet và dữ liệu đã có trong ứng dụng không bị ảnh hưởng).
 
@@ -433,7 +435,7 @@ Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**,
 2. Tạo một Web Service trên Render từ repository này, runtime Docker.
 3. Render đọc `render.yaml`. Đặt `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` trong Environment.
 4. Nếu dùng quét mail, điền `MAIL_HOST`, `MAIL_PORT`, `MAIL_TLS`, `MAIL_USER`, `MAIL_PASSWORD`.
-5. Nếu dùng đồng bộ BANQUET, điền `GOOGLE_SHEET_ID`, `GOOGLE_SHEET_RANGE`, `GOOGLE_SA_KEY_JSON`.
+5. Nếu dùng đồng bộ BANQUET hoặc nguồn Google Sheet, điền `GOOGLE_SA_KEY_JSON`. ID sheet và vùng đọc nhập ở Cài đặt → Nguồn Google Sheet, không cần điền `GOOGLE_SHEET_ID`/`GOOGLE_SHEET_RANGE`.
    Danh sách Google Sheet làm nguồn dữ liệu bảo trì (thiết bị / lịch sử bảo trì / lịch sử sửa chữa) cũng dùng `GOOGLE_SA_KEY_JSON`; muốn xem hoặc thêm nguồn bằng SQL trên Neon thì dùng `docs/sql/sheet_sources.sql` (chạy từng khối).
 6. Đặt `COOKIE_SECURE=true` trên Render HTTPS.
 

@@ -24,6 +24,7 @@ fn kind_label(kind: &str) -> &'static str {
         "equipment" => "Danh sách thiết bị",
         "maintenance_log" => "Lịch sử bảo trì",
         "repair_log" => "Sửa chữa",
+        "banquet" => "Lịch BANQUET (phân hệ Sự kiện)",
         _ => "Khác",
     }
 }
@@ -169,6 +170,11 @@ fn SourceGroups(
             view! {
                 <section class="mb-6">
                     <h3 class="mb-2 text-sm font-semibold text-white">{kind_label(kind)}</h3>
+                    {(*kind == "banquet").then(|| view! {
+                        <p class="mb-2 text-xs text-slate-500">
+                            "Nút ĐỒNG BỘ ở trang BANQUET dùng nguồn đang bật đầu tiên trong nhóm này. Chưa khai báo thì dùng GOOGLE_SHEET_ID và GOOGLE_SHEET_RANGE trong .env."
+                        </p>
+                    })}
                     {body}
                 </section>
             }
@@ -476,6 +482,11 @@ fn SourceFormModal(
                 <p class="text-xs text-slate-500">
                     "Chỉ ghi tên tab (ví dụ Sheet1) hoặc A:Z là ứng dụng đọc tab đầu tiên. Hàng tiêu đề 0 nghĩa là sheet không có hàng tiêu đề."
                 </p>
+                {move || (kind.get() == "banquet").then(|| view! {
+                    <p class="text-xs text-cyan-300/80">
+                        "Lịch BANQUET: vùng đọc ví dụ BANQUET!A:G (cột C=ngày, D=giờ, E=sự kiện, F=số khách, G=sảnh). Hàng tiêu đề không dùng."
+                    </p>
+                })}
                 {move || check_result.get().map(|r| view! { <CheckResultView result=r /> })}
                 <p class=ERROR_CLASS class:hidden=move || error.get().is_none() role="alert">{move || error.get()}</p>
             </div>
