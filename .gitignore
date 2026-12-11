@@ -17,3 +17,7 @@ data/
 
 *.bak
 .vscode/
+# Khóa Google Service Account: tuyệt đối không commit
+secrets/
+google-sa*.json
+*service-account*.json

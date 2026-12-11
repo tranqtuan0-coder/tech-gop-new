@@ -8,3 +8,6 @@ data
 *.bak*
 end2end
 node_modules
+secrets
+google-sa*.json
+*service-account*.json

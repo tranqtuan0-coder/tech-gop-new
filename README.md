@@ -337,6 +337,53 @@ Nhắn bot trong nhóm Code Together khi muốn:
 
 Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.0.0.1:3000/maintenance/monthly`), tên khối (vd "thẻ số thứ 2", "ô (c)"), muốn thành thế nào, và tài khoản đang đăng nhập là ADMIN/EDITOR/VIEWER.
 
+## Lấy khóa Google Service Account (file JSON)
+
+Ứng dụng đọc Google Sheet bằng một **Service Account** (tài khoản robot của Google). Khóa của nó là một **file JSON**. Chỉ cần làm một lần.
+
+**Lấy khóa:**
+1. Vào <https://console.cloud.google.com>, chọn hoặc tạo một **Project** (đặt tên bất kỳ).
+2. **APIs & Services → Library** → tìm **Google Sheets API** → bấm **Enable**. Quên bước này thì app báo "chưa bật Google Sheets API".
+3. **IAM & Admin → Service Accounts → Create service account**. Đặt tên (ví dụ `tech-gop-sheets`) → **Create and continue** → bỏ qua phần cấp quyền (không cần role nào) → **Done**.
+4. Bấm vào service account vừa tạo → tab **Keys** → **Add key → Create new key** → chọn **JSON** → **Create**. Trình duyệt tải về một file `.json`.
+5. **Cất file này ngay.** Google chỉ đưa file một lần, mất thì phải tạo khóa mới. Trong file có `client_email` (dạng `ten@du-an.iam.gserviceaccount.com`): đó là email để **chia sẻ Google Sheet** (quyền Người xem). Tab Cài đặt → Nguồn Google Sheet cũng hiện sẵn email này.
+
+Nếu nút tạo khóa bị khóa, tổ chức Google của bạn đang chặn tạo khóa (chính sách `iam.disableServiceAccountKeyCreation`). Hãy nhờ quản trị Google Cloud mở, hoặc dùng một Project cá nhân.
+
+**Giữ khóa bằng file hay bằng chuỗi JSON?** Cả hai đều được. Nếu đặt cả hai, chuỗi JSON được ưu tiên.
+
+| | File (`GOOGLE_SA_KEY_FILE`) | Chuỗi JSON (`GOOGLE_SA_KEY_JSON`) |
+|---|---|---|
+| Nên dùng ở | Máy của bạn | Render |
+| Ưu điểm | Không phải dán, hầu như không lỗi định dạng, dễ thay khóa | Không cần file trên server, hợp container Render (không có ổ đĩa lưu file), nằm trong mục bí mật của Render |
+| Nhược điểm | Cần có file trên máy; phải chắc chắn không bị commit | Dán vào `.env` rất dễ hỏng (xem bên dưới); khóa nằm trong biến môi trường |
+
+**Khuyến nghị:** máy local dùng **file**; Render dùng **chuỗi JSON** (đúng như `render.yaml` đang khai báo).
+
+**Máy local (file):**
+1. Tạo thư mục `secrets` ở gốc dự án, chép file tải về vào đó và đổi tên thành `google-sa.json`. Thư mục này đã được `.gitignore` và `.dockerignore` chặn.
+2. Trong `.env`: `GOOGLE_SA_KEY_FILE=secrets/google-sa.json`.
+
+**Render (chuỗi JSON):**
+1. Mở file JSON bằng Notepad, chọn hết (Ctrl+A), chép (Ctrl+C).
+2. Render → service → **Environment → Add Environment Variable** → tên `GOOGLE_SA_KEY_JSON`, giá trị là toàn bộ nội dung vừa chép (nhiều dòng cũng được, **không cần nháy**) → Save. Render tự deploy lại.
+3. Cách khác không dùng biến môi trường: **Environment → Secret Files**, tên file `google-sa.json`, dán nội dung; rồi đặt `GOOGLE_SA_KEY_FILE=/etc/secrets/google-sa.json`.
+
+**Nếu bắt buộc dán JSON vào `.env`:** phải để **một dòng** và bọc bằng **nháy đơn** `'...'`. Đã thử với đúng thư viện app dùng: nháy đơn đọc đúng, còn nháy kép `"..."` hoặc không nháy đều làm hỏng khóa. Rút gọn file thành một dòng bằng Python:
+
+```bash
+python -c "import json;print(json.dumps(json.load(open('secrets/google-sa.json')),separators=(',',':')))"
+```
+
+rồi dán kết quả vào: `GOOGLE_SA_KEY_JSON='{...}'`.
+
+**Kiểm tra khóa dùng được:** vào Cài đặt → Nguồn Google Sheet. Thấy khung có email Service Account là app đọc được khóa; thấy khung vàng "Chưa đọc được khóa" là khóa thiếu hoặc sai định dạng.
+
+**Bảo mật khóa:**
+- Không gửi file qua chat, email; không commit vào Git (repo này công khai).
+- Nếu lỡ lộ: Google Cloud → Service Account → **Keys** → xóa khóa bị lộ ngay, tạo khóa mới, rồi thay trên Render và máy local.
+- Khóa này chỉ có quyền đọc sheet nào được chia sẻ cho nó, nhưng vẫn phải giữ kín.
+
 ## Nguồn Google Sheet (Cài đặt) — hướng dẫn sử dụng
 
 Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**, **lịch sử bảo trì** và **sửa chữa**, rồi kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
