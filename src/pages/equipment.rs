@@ -44,7 +44,8 @@ fn FilterBar(
     });
 
     view! {
-        <div class="space-y-3 rounded-2xl border border-white/10 bg-slate-900/60 p-4">
+        // Điện thoại: kéo thẻ ra sát hai mép màn hình (-mx-2 triệt tiêu lề 8px của khung)
+        <div class="-mx-2 space-y-3 rounded-none border-x-0 border-y border-white/10 bg-slate-900/60 p-3 sm:mx-0 sm:rounded-2xl sm:border sm:p-4">
             <form class="flex gap-2" on:submit=on_search>
                 <div class="relative flex-1">
                     <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -169,7 +170,7 @@ pub fn EquipmentPage() -> impl IntoView {
         </PageHeader>
 
         <FilterBar filter=filter options=options />
-        <div class="mt-4">
+        <div class="-mx-2 mt-3 sm:mx-0 sm:mt-4">
             // Transition giữ nội dung cũ trên màn hình trong lúc tải trang mới, không nháy
             <Transition fallback=|| view! { <TableSkeleton /> }>
                 {move || {

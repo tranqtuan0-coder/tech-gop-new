@@ -3,6 +3,7 @@ use leptos::prelude::*;
 use leptos_router::components::A;
 use leptos_router::hooks::use_location;
 
+use super::icons::Icon;
 use super::nav::{active_section, is_active, sub_items, SECTIONS};
 use crate::api::auth::logout;
 use crate::api::monthly::current_month;
@@ -30,6 +31,7 @@ pub fn AppHeader() -> impl IntoView {
             <TopRow />
             <MainMenu />
             <SubMenu />
+            <BottomNav />
         </div>
     }
 }
@@ -138,7 +140,8 @@ fn MainMenu() -> impl IntoView {
     let apps = expect_context::<AppsContext>();
     let path = use_location().pathname;
     view! {
-        <nav class="flex flex-wrap gap-1 border-b border-white/10 px-4 py-2 lg:px-6" aria-label="Menu chính">
+        // Điện thoại: menu chính nằm ở thanh dưới cùng (BottomNav), nên ẩn hàng này
+        <nav class="hidden flex-wrap gap-1 border-b border-white/10 px-4 py-2 md:flex lg:px-6" aria-label="Menu chính">
             <Suspense fallback=|| ()>
                 {move || {
                     let current = active_section(&path.get());
@@ -160,6 +163,50 @@ fn MainMenu() -> impl IntoView {
                                     attr:class=format!("px-5 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition [clip-path:polygon(8px_0,100%_0,calc(100%-8px)_100%,0_100%)] {cls}")
                                 >
                                     {s.label}
+                                </A>
+                            }
+                        })
+                        .collect_view()
+                }}
+            </Suspense>
+        </nav>
+    }
+}
+
+/// Thanh menu chính dưới cùng, chỉ hiện trên điện thoại (dưới 768px). Ghim sát đáy màn hình;
+/// nội dung trang cuộn bình thường phía trên (CSS `body:has(.bottom-nav)` chừa chỗ ở cuối trang).
+#[component]
+fn BottomNav() -> impl IntoView {
+    let user = expect_context::<UserContext>();
+    let apps = expect_context::<AppsContext>();
+    let path = use_location().pathname;
+    view! {
+        <nav
+            class="bottom-nav fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0a0f1c] pb-[env(safe-area-inset-bottom)] md:hidden"
+            aria-label="Menu chính"
+        >
+            <Suspense fallback=|| ()>
+                {move || {
+                    let current = active_section(&path.get());
+                    let admin = is_admin_user(user);
+                    SECTIONS
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, s)| !s.admin_only || admin)
+                        .filter(|(_, s)| app_visible(apps, s.app))
+                        .map(|(i, s)| {
+                            let cls = if Some(i) == current {
+                                "text-cyan-300 shadow-[inset_0_2px_0_#22d3ee]"
+                            } else {
+                                "text-slate-400 active:text-white"
+                            };
+                            view! {
+                                <A
+                                    href=s.href
+                                    attr:class=format!("flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-semibold uppercase tracking-wide transition {cls}")
+                                >
+                                    <Icon kind=s.icon class="size-5" />
+                                    <span class="max-w-full truncate">{s.label}</span>
                                 </A>
                             }
                         })
@@ -203,8 +250,9 @@ fn SubMenu() -> impl IntoView {
                     })
                     .collect_view();
                 view! {
+                    // Điện thoại: các mục xuống dòng để thấy hết, không phải lướt ngang
                     <nav
-                        class="flex gap-1 overflow-x-auto whitespace-nowrap border-b border-white/10 px-4 py-1.5 lg:px-6"
+                        class="flex flex-wrap gap-1 border-b border-white/10 px-3 py-1.5 md:flex-nowrap md:overflow-x-auto md:whitespace-nowrap md:px-4 lg:px-6"
                         aria-label="Menu con"
                     >
                         {links}

@@ -30,8 +30,10 @@ pub fn Frame(children: Children) -> impl IntoView {
 
                 <ToastHost />
 
-                <main class="relative px-4 pb-10 pt-6 lg:px-6">
-                    <div class="mx-auto max-w-7xl animate-fade-up rounded-[2rem] border border-white/10 bg-white/[0.03] p-5 shadow-[0_10px_40px_rgba(28,25,23,0.08)] backdrop-blur-sm lg:p-8">
+                // Điện thoại: không viền, không bo góc, lề 8px để nội dung chiếm hết bề ngang màn hình.
+                // Từ màn hình `sm` (640px) trở lên: khung bo tròn như cũ.
+                <main class="relative px-0 pb-6 pt-2 sm:px-4 sm:pb-10 sm:pt-6 lg:px-6">
+                    <div class="mx-auto max-w-7xl animate-fade-up rounded-none border-0 bg-transparent px-2 py-3 shadow-none sm:rounded-[2rem] sm:border sm:border-white/10 sm:bg-white/[0.03] sm:p-5 sm:shadow-[0_10px_40px_rgba(28,25,23,0.08)] sm:backdrop-blur-sm lg:p-8">
                         <Breadcrumb />
                         {children()}
                     </div>

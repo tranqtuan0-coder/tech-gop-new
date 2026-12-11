@@ -23,7 +23,7 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
         <html lang="vi">
             <head>
                 <meta charset="utf-8"/>
-                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
                 <AutoReload options=options.clone() />
                 <HashedStylesheet options=options.clone() id="leptos"/>
                 <HydrationScripts options/>
@@ -59,11 +59,11 @@ pub fn App() -> impl IntoView {
         <Title text="Quản lý bảo trì thiết bị"/>
 
         <Router set_is_routing>
-            // Thanh tiến trình mảnh ở mép trên + dòng báo khi chờ lâu
+            // Thanh tiến trình mảnh ở mép trên + vòng tròn xoay ở góc phải dưới khi chờ lâu
             <div class="route-progress">
                 <RoutingProgress is_routing max_time=std::time::Duration::from_millis(1500) />
             </div>
-            {move || is_routing.get().then(|| view! { <div class="route-slow"><SlowHint /></div> })}
+            {move || is_routing.get().then(|| view! { <SlowHint /> })}
             // Đường dẫn không khớp route nào (và không phải file tĩnh) -> trang 404 trong khung giao diện
             <Routes fallback=|| view! { <Frame><NotFoundPage /></Frame> }>
                 // Hai trang này không có sidebar/header
