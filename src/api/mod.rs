@@ -7,4 +7,5 @@ pub mod export;
 pub mod import;
 pub mod monthly;
 pub mod settings;
+pub mod sheet_sources;
 pub mod validate;

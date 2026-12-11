@@ -1,113 +1,18 @@
 use super::{internal, pool};
 use leptos::prelude::ServerFnError;
-use serde::{Deserialize, Serialize};
-use std::time::{SystemTime, UNIX_EPOCH};
 use crate::event_visual::api::{DayCol, EventSummary, WeekView};
 use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
 /// Các cột cần hiển thị, theo thứ tự hiển thị (A=0, B=1, C=2, ...).
 /// C=DATE, D=TIME, E=SỰ KIỆN, G=SẢNH, F=SỐ LƯỢNG KHÁCH
 const COLS: [usize; 5] = [2, 3, 4, 6, 5];
 
-#[derive(Deserialize)]
-struct KeyFile {
-    client_email: String,
-    private_key: String,
-    token_uri: String,
-}
-
-#[derive(Serialize)]
-struct Claims<'a> {
-    iss: &'a str,
-    scope: &'a str,
-    aud: &'a str,
-    iat: u64,
-    exp: u64,
-}
-
-#[derive(Deserialize)]
-struct TokenResp {
-    access_token: String,
-}
-
-#[derive(Deserialize)]
-struct ValuesResp {
-    values: Option<Vec<Vec<String>>>,
-}
-
-async fn access_token(client: &reqwest::Client) -> Result<String, ServerFnError> {
-    let key: KeyFile = if let Ok(raw_json) = std::env::var("GOOGLE_SA_KEY_JSON") {
-        let trimmed = raw_json.trim();
-        if !trimmed.is_empty() {
-            serde_json::from_str(trimmed).map_err(internal)?
-        } else {
-            let path = std::env::var("GOOGLE_SA_KEY_FILE").map_err(internal)?;
-            let text = std::fs::read_to_string(&path)
-                .map_err(|e| internal(format!("cannot read key file [{path}]: {e}")))?;
-            serde_json::from_str(&text).map_err(internal)?
-        }
-    } else {
-        let path = std::env::var("GOOGLE_SA_KEY_FILE").map_err(internal)?;
-        let text = std::fs::read_to_string(&path)
-            .map_err(|e| internal(format!("cannot read key file [{path}]: {e}")))?;
-        serde_json::from_str(&text).map_err(internal)?
-    };
-
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_err(internal)?.as_secs();
-    let claims = Claims {
-        iss: &key.client_email,
-        scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
-        aud: &key.token_uri,
-        iat: now,
-        exp: now + 3600,
-    };
-    let jwt = jsonwebtoken::encode(
-        &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::RS256),
-        &claims,
-        &jsonwebtoken::EncodingKey::from_rsa_pem(key.private_key.as_bytes()).map_err(internal)?,
-    )
-    .map_err(internal)?;
-
-    let resp = client
-        .post(&key.token_uri)
-        .form(&[
-            ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
-            ("assertion", jwt.as_str()),
-        ])
-        .send()
-        .await
-        .map_err(internal)?;
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        return Err(internal(format!("xin token Google lỗi {status}: {body}")));
-    }
-    let t: TokenResp = resp.json().await.map_err(internal)?;
-    Ok(t.access_token)
-}
-
 pub async fn fetch_rows() -> Result<Vec<Vec<String>>, ServerFnError> {
     let sheet_id = std::env::var("GOOGLE_SHEET_ID").map_err(internal)?;
     let range = std::env::var("GOOGLE_SHEET_RANGE").map_err(internal)?;
-    let client = reqwest::Client::new();
-    let token = access_token(&client).await?;
-
-    // Tên tab có dấu cách/tiếng Việt: path_segments_mut tự mã hóa URL.
-    let mut url = reqwest::Url::parse("https://sheets.googleapis.com/v4/spreadsheets")
-        .map_err(internal)?;
-    url.path_segments_mut()
-        .map_err(|_| internal("URL không hợp lệ"))?
-        .extend([sheet_id.as_str(), "values", range.as_str()]);
-
-    let resp = client.get(url).bearer_auth(token).send().await.map_err(internal)?;
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let body = resp.text().await.unwrap_or_default();
-        return Err(internal(format!("đọc Sheets lỗi {status}: {body}")));
-    }
-        let v: ValuesResp = resp.json().await.map_err(internal)?;
-    let rows: Vec<Vec<String>> = v
-        .values
-        .unwrap_or_default()
+    let values = crate::server::sheets::fetch_values(&sheet_id, &range)
+        .await
+        .map_err(|e| internal(format!("đọc Google Sheet lỗi: {e:?}")))?;
+    let rows: Vec<Vec<String>> = values
         .into_iter()
         .map(|r| COLS.iter().map(|&i| r.get(i).cloned().unwrap_or_default()).collect())
         .filter(|r: &Vec<String>| r.iter().any(|c| !c.trim().is_empty()))
