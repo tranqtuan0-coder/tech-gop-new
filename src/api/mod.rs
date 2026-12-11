@@ -1,4 +1,5 @@
 pub mod annual;
+pub mod apps;
 pub mod auth;
 pub mod dashboard;
 pub mod equipment;

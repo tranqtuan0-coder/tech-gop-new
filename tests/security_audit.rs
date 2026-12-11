@@ -22,6 +22,7 @@ const USER: &[&str] = &[
     "list_executions",
     "list_repairs",
     "equipment_maintenance_log",
+    "my_apps",
 ];
 
 /// Editor và Admin: GHI dữ liệu bảo trì.
@@ -61,6 +62,9 @@ const ADMIN: &[&str] = &[
     "sheet_account_info",
     "preview_sheet_sync",
     "commit_sheet_sync",
+    "list_apps_admin",
+    "set_app_enabled",
+    "set_app_roles",
 ];
 
 struct ServerFn {

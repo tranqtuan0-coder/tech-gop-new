@@ -204,7 +204,7 @@ pub(crate) fn push_exec_inner(
 }
 
 /// Danh sách lịch tuần kèm trạng thái thực hiện. Mọi vai trò đã đăng nhập đều được xem.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn list_executions(year: i32, filter: ExecutionFilter) -> Result<ExecutionRows, ServerFnError> {
     use chrono::{Duration, NaiveDate};
     use sqlx::types::Uuid;
@@ -360,7 +360,7 @@ pub async fn list_executions(year: i32, filter: ExecutionFilter) -> Result<Execu
 }
 
 /// Danh sách người có thể được phân công (tài khoản đang hoạt động). Chỉ Editor và Admin.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn list_assignees() -> Result<Vec<AssigneeOption>, ServerFnError> {
     use sqlx::types::Uuid;
 
@@ -383,7 +383,7 @@ pub async fn list_assignees() -> Result<Vec<AssigneeOption>, ServerFnError> {
 }
 
 /// Cập nhật kết quả của một lịch tuần. Chỉ Editor và Admin.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn save_execution(
     schedule_id: String,
     version: i64,
@@ -420,7 +420,7 @@ pub async fn save_execution(
 
 /// Cập nhật kết quả của nhiều lịch tuần cùng lúc. Chỉ Editor và Admin. Tất cả hoặc không gì cả.
 /// `items` là chuỗi do `encode_bulk_items` tạo ra; `date_mode` là "due" hoặc "fixed".
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn bulk_update_execution(
     items: String,
     status: String,

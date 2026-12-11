@@ -1,0 +1,120 @@
+//! Hub ứng dụng: danh sách app người dùng được vào (launcher, menu) và phần quản trị bật/tắt (ADMIN).
+
+use leptos::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::api::equipment::MutationResult;
+
+/// Một app hiện trên launcher / menu.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AppCard {
+    pub key: String,
+    pub name: String,
+    pub description: String,
+    pub icon: String,
+    pub href: String,
+}
+
+/// Một app trong màn quản trị (kể cả app đang tắt).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AppAdminItem {
+    pub key: String,
+    pub name: String,
+    pub description: String,
+    pub icon: String,
+    pub enabled: bool,
+    pub allowed_roles: Vec<String>,
+}
+
+#[cfg(feature = "ssr")]
+const DENIED: &str = "Chỉ quản trị viên được thực hiện thao tác này";
+
+#[cfg(feature = "ssr")]
+fn db_error(e: sqlx::Error) -> ServerFnError {
+    tracing::error!("lỗi cơ sở dữ liệu: {e}");
+    ServerFnError::new("Lỗi hệ thống, vui lòng thử lại.")
+}
+
+/// Các app mà người dùng hiện tại được vào (đang bật và đúng vai trò), theo thứ tự trong danh mục.
+#[server]
+pub async fn my_apps() -> Result<Vec<AppCard>, ServerFnError> {
+    use crate::api::auth::require_user;
+    use crate::apps::APPS;
+    use crate::server::apps::{decide, settings, Access};
+    use crate::server::db;
+
+    let me = require_user().await?;
+    let map = settings(db::pool()).await.map_err(db_error)?;
+    Ok(APPS
+        .iter()
+        .filter(|a| map.get(a.key).is_some_and(|s| decide(s, Some(me.role.as_str())) == Access::Allowed))
+        .map(|a| AppCard {
+            key: a.key.into(),
+            name: a.name.into(),
+            description: a.description.into(),
+            icon: a.icon.into(),
+            href: a.href.into(),
+        })
+        .collect())
+}
+
+#[server]
+pub async fn list_apps_admin() -> Result<Vec<AppAdminItem>, ServerFnError> {
+    use crate::api::auth::require_admin;
+    use crate::apps::APPS;
+    use crate::server::apps::settings;
+    use crate::server::db;
+
+    require_admin().await?;
+    let map = settings(db::pool()).await.map_err(db_error)?;
+    Ok(APPS
+        .iter()
+        .filter_map(|a| {
+            let s = map.get(a.key)?;
+            Some(AppAdminItem {
+                key: a.key.into(),
+                name: a.name.into(),
+                description: a.description.into(),
+                icon: a.icon.into(),
+                enabled: s.enabled,
+                allowed_roles: s.allowed_roles.clone(),
+            })
+        })
+        .collect())
+}
+
+#[server]
+pub async fn set_app_enabled(key: String, enabled: bool) -> Result<MutationResult, ServerFnError> {
+    use crate::api::auth::require_admin;
+    use crate::server::apps::{self, AppError};
+    use crate::server::db;
+
+    let Ok(me) = require_admin().await else {
+        return Ok(MutationResult::failure(DENIED));
+    };
+    match apps::set_enabled(db::pool(), me.id, key.trim(), enabled).await {
+        Ok(name) => Ok(MutationResult {
+            ok: true,
+            message: if enabled { format!("Đã bật {name}") } else { format!("Đã tắt {name}") },
+            code: String::new(),
+        }),
+        Err(AppError::Db(e)) => Err(db_error(e)),
+        Err(e) => Ok(MutationResult::failure(e.to_string())),
+    }
+}
+
+#[server]
+pub async fn set_app_roles(key: String, roles: Vec<String>) -> Result<MutationResult, ServerFnError> {
+    use crate::api::auth::require_admin;
+    use crate::server::apps::{self, AppError};
+    use crate::server::db;
+
+    let Ok(me) = require_admin().await else {
+        return Ok(MutationResult::failure(DENIED));
+    };
+    match apps::set_roles(db::pool(), me.id, key.trim(), &roles).await {
+        Ok(name) => Ok(MutationResult { ok: true, message: format!("Đã lưu quyền của {name}"), code: String::new() }),
+        Err(AppError::Db(e)) => Err(db_error(e)),
+        Err(e) => Ok(MutationResult::failure(e.to_string())),
+    }
+}

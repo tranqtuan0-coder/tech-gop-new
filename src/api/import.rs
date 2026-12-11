@@ -106,7 +106,7 @@ const DENIED: &str = "Chỉ quản trị viên được nhập dữ liệu, ho�
 
 /// Xem trước việc nhập một file CSV (chạy thử toàn bộ rồi hoàn tác, chưa ghi gì). Chỉ Admin.
 /// `kind` là "ANNUAL" hoặc "WEEKLY"; `year` rỗng = tự nhận từ file (chỉ kế hoạch năm).
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn preview_import(
     kind: String,
     year: String,
@@ -134,7 +134,7 @@ pub async fn preview_import(
 
 /// Nhập file CSV vào database. Chỉ Admin. Server kiểm tra lại file từ đầu, không dựa vào kết quả xem trước.
 /// `accept_remap` phải là true nếu có dòng lịch tuần được ghép theo tên.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn commit_import(
     kind: String,
     year: String,
@@ -165,7 +165,7 @@ pub async fn commit_import(
 }
 
 /// 20 lần nhập gần nhất. Chỉ Admin.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn list_imports() -> Result<Vec<ImportLogItem>, ServerFnError> {
     use crate::api::auth::require_admin;
     use crate::server::db;

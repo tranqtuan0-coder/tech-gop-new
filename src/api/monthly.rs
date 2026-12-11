@@ -271,7 +271,7 @@ pub async fn current_month() -> Result<i32, ServerFnError> {
 }
 
 /// Lưới lịch tuần của một tháng: mỗi thiết bị một dòng kèm các tuần có lịch. Mọi vai trò đều được xem.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn list_monthly_grid(
     year: i32,
     month: i32,
@@ -359,7 +359,7 @@ pub async fn list_monthly_grid(
 }
 
 /// Lịch tháng dạng "lịch": mỗi tuần một thẻ, liệt kê các thiết bị có lịch trong tuần đó.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn month_calendar(
     year: i32,
     month: i32,
@@ -416,7 +416,7 @@ pub async fn month_calendar(
 }
 
 /// Lưu thay đổi lịch tuần của một tháng. Chỉ Editor và Admin. Tất cả hoặc không gì cả.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn save_monthly_schedule(
     year: i32,
     month: i32,
@@ -449,7 +449,7 @@ pub async fn save_monthly_schedule(
 }
 
 /// Đối soát kế hoạch năm với lịch tuần của tháng đã chọn (cùng một năm). Chỉ báo, không sửa gì.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn reconcile_month(year: i32, month: i32) -> Result<MonthReconciliation, ServerFnError> {
     use crate::api::auth::require_user;
     use crate::server::db;

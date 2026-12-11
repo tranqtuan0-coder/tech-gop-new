@@ -292,7 +292,7 @@ pub(crate) fn push_annual_filters(qb: &mut sqlx::QueryBuilder<'_, sqlx::Postgres
 }
 
 /// Lưới kế hoạch năm: mỗi thiết bị một dòng kèm các tháng có bảo trì. Mọi vai trò đều được xem.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn list_annual_plan(year: i32, filter: AnnualFilter) -> Result<AnnualRows, ServerFnError> {
     use sqlx::types::Uuid;
     use sqlx::{Postgres, QueryBuilder};
@@ -382,7 +382,7 @@ pub async fn list_annual_plan(year: i32, filter: AnnualFilter) -> Result<AnnualR
 
 /// Lưu các thay đổi kế hoạch năm. Chỉ Editor và Admin.
 /// `changes` là chuỗi do `encode_changes` tạo ra. Tất cả hoặc không gì cả.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn save_annual_plan(year: i32, changes: String) -> Result<MutationResult, ServerFnError> {
     use crate::api::auth::require_editor;
     use crate::server::annual as service;
@@ -411,7 +411,7 @@ pub async fn save_annual_plan(year: i32, changes: String) -> Result<MutationResu
 }
 
 /// Xem trước việc sao chép kế hoạch từ năm này sang năm khác (chưa ghi gì).
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn preview_copy_plan(from_year: i32, to_year: i32) -> Result<CopyPreview, ServerFnError> {
     use crate::api::auth::require_user;
     use crate::server::annual as service;
@@ -426,7 +426,7 @@ pub async fn preview_copy_plan(from_year: i32, to_year: i32) -> Result<CopyPrevi
 }
 
 /// Sao chép kế hoạch năm: chỉ tạo cho thiết bị CHƯA có kế hoạch ở năm đích, không ghi đè. Chỉ Editor và Admin.
-#[server]
+#[server(prefix = "/api/maintenance")]
 pub async fn copy_annual_plan(from_year: i32, to_year: i32) -> Result<MutationResult, ServerFnError> {
     use crate::api::auth::require_editor;
     use crate::server::annual as service;

@@ -4,6 +4,7 @@ pub mod dashboard;
 pub mod equipment;
 pub mod equipment_detail;
 pub mod history;
+pub mod hub;
 pub mod import_export;
 pub mod login;
 pub mod monthly;

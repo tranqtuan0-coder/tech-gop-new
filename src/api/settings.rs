@@ -5,7 +5,7 @@ use crate::api::equipment::MutationResult;
 use crate::api::execution::AssigneeOption;
 
 pub const ROLES: [&str; 3] = ["ADMIN", "EDITOR", "VIEWER"];
-pub const AUDIT_ENTITIES: [&str; 5] = ["equipment", "user", "import_log", "annual_plan", "sheet_source"];
+pub const AUDIT_ENTITIES: [&str; 6] = ["equipment", "user", "import_log", "annual_plan", "sheet_source", "app"];
 pub const AUDIT_ACTIONS: [&str; 4] = ["CREATE", "UPDATE", "DELETE", "IMPORT"];
 pub const DEFAULT_AUDIT_PAGE_SIZE: i64 = 50;
 
@@ -34,6 +34,7 @@ pub fn entity_label(entity: &str) -> &'static str {
         "import_log" => "Nhập dữ liệu",
         "annual_plan" => "Kế hoạch năm",
         "sheet_source" => "Nguồn Google Sheet",
+        "app" => "Ứng dụng",
         _ => "Khác",
     }
 }

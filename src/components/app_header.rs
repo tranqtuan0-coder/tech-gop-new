@@ -8,7 +8,7 @@ use crate::api::auth::logout;
 use crate::api::monthly::current_month;
 use crate::browser::hard_navigate;
 use crate::home::config::{APP_NAME, SUBTITLE};
-use crate::state::{AppState, UserContext, YEARS};
+use crate::state::{app_visible, AppState, AppsContext, UserContext, YEARS};
 
 /// Current local time as "hh:mm" (browser only; "--:--" during SSR).
 pub(crate) fn now_hhmm() -> String {
@@ -135,6 +135,7 @@ fn is_admin_user(user: UserContext) -> bool {
 #[component]
 fn MainMenu() -> impl IntoView {
     let user = expect_context::<UserContext>();
+    let apps = expect_context::<AppsContext>();
     let path = use_location().pathname;
     view! {
         <nav class="flex flex-wrap gap-1 border-b border-white/10 px-4 py-2 lg:px-6" aria-label="Menu chính">
@@ -146,6 +147,7 @@ fn MainMenu() -> impl IntoView {
                         .iter()
                         .enumerate()
                         .filter(|(_, s)| !s.admin_only || admin)
+                        .filter(|(_, s)| app_visible(apps, s.app))
                         .map(|(i, s)| {
                             let cls = if Some(i) == current {
                                 "bg-cyan-400/20 text-white"
@@ -171,6 +173,7 @@ fn MainMenu() -> impl IntoView {
 #[component]
 fn SubMenu() -> impl IntoView {
     let user = expect_context::<UserContext>();
+    let apps = expect_context::<AppsContext>();
     let path = use_location().pathname;
     view! {
         <Suspense fallback=|| ()>
@@ -184,6 +187,8 @@ fn SubMenu() -> impl IntoView {
                 }
                 let links = items
                     .iter()
+                    // Mục thuộc app nào thì chỉ hiện khi app đó dùng được (suy ra từ đường dẫn)
+                    .filter(|it| app_visible(apps, crate::apps::app_for_path(it.href)))
                     .map(|it| {
                         let cls = if is_active(&p, it.href) {
                             "bg-white/10 text-white"
