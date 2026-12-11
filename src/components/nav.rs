@@ -20,12 +20,13 @@ pub struct SubItem {
 }
 
 /// Sub menu shown under BẢO TRÌ.
-pub const MAINTENANCE_SUB: [SubItem; 6] = [
+pub const MAINTENANCE_SUB: [SubItem; 7] = [
     SubItem { label: "Tổng quan", href: "/dashboard" },
     SubItem { label: "Thiết bị", href: "/equipment" },
     SubItem { label: "Kế hoạch năm", href: "/maintenance/annual" },
     SubItem { label: "Lịch tháng", href: "/maintenance/monthly" },
     SubItem { label: "Lịch sử", href: "/maintenance/history" },
+    SubItem { label: "Sửa chữa", href: "/maintenance/repairs" },
     SubItem { label: "Nhập / Xuất", href: "/import-export" },
 ];
 
@@ -86,6 +87,7 @@ pub fn breadcrumb(path: &str) -> Vec<&'static str> {
         "/maintenance/annual" => vec!["Bảo trì", "Kế hoạch năm"],
         "/maintenance/monthly" => vec!["Bảo trì", "Lịch tháng"],
         "/maintenance/history" => vec!["Bảo trì", "Lịch sử"],
+        "/maintenance/repairs" => vec!["Bảo trì", "Sửa chữa"],
         "/import-export" => vec!["Nhập / Xuất dữ liệu"],
         "/settings" => vec!["Cài đặt"],
         _ => vec!["Không tìm thấy"],
@@ -115,7 +117,7 @@ mod tests {
 
     #[test]
     fn sub_menus() {
-        assert_eq!(sub_items(Some(1)).len(), 6);
+        assert_eq!(sub_items(Some(1)).len(), 7);
         assert_eq!(sub_items(Some(4)).len(), 2);
         for i in [Some(0), Some(2), Some(3), None] {
             assert!(sub_items(i).is_empty());

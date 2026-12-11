@@ -8,4 +8,5 @@ pub mod import_export;
 pub mod login;
 pub mod monthly;
 pub mod not_found;
+pub mod repairs;
 pub mod settings;

@@ -9,5 +9,6 @@ pub mod import;
 pub mod monthly;
 pub mod security;
 pub mod sheet_sources;
+pub mod sheet_sync;
 pub mod sheets;
 pub mod weeks;

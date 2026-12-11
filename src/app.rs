@@ -10,7 +10,7 @@ use crate::components::layout::{AppLayout, Frame};
 use crate::components::slow_hint::SlowHint;
 use crate::pages::{
     annual::AnnualPage, change_password::ChangePasswordPage, dashboard::DashboardPage,
-    equipment::EquipmentPage, equipment_detail::EquipmentDetailPage, history::HistoryPage,
+    equipment::EquipmentPage, equipment_detail::EquipmentDetailPage, history::HistoryPage, repairs::RepairsPage,
     import_export::ImportExportPage, login::LoginPage, monthly::MonthlyPage,
     not_found::NotFoundPage, settings::SettingsPage,
 };
@@ -75,6 +75,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/maintenance/annual") view=AnnualPage/>
                     <Route path=path!("/maintenance/monthly") view=MonthlyPage/>
                     <Route path=path!("/maintenance/history") view=HistoryPage/>
+                    <Route path=path!("/maintenance/repairs") view=RepairsPage/>
                     <Route path=path!("/import-export") view=ImportExportPage/>
                     <Route path=path!("/settings") view=SettingsPage/>
                 </ParentRoute>

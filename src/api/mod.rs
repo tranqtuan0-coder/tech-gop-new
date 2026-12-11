@@ -8,4 +8,5 @@ pub mod import;
 pub mod monthly;
 pub mod settings;
 pub mod sheet_sources;
+pub mod sheet_sync;
 pub mod validate;

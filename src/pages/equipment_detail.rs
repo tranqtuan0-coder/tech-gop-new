@@ -9,6 +9,7 @@ use crate::components::cards::ChartCard;
 use crate::components::equipment_form::{EquipmentFormModal, FormMode};
 use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
 use crate::components::icons::{Icon, IconKind};
+use crate::components::maintenance_log_card::MaintenanceLogCard;
 use crate::components::modal::Modal;
 use crate::components::toast::Toasts;
 use crate::state::UserContext;
@@ -287,6 +288,12 @@ fn DetailBody(
                     {plans_view}
                 </ChartCard>
             </div>
+        </div>
+
+        <div class="mt-4">
+            <ChartCard title="Lịch sử bảo trì (Google Sheet)" subtitle="Nhập từ sheet Lịch sử bảo trì, chỉ để xem">
+                <MaintenanceLogCard code=code.clone() />
+            </ChartCard>
         </div>
 
         <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -4,7 +4,8 @@ use serde_json::{json, Value};
 use sqlx::types::Uuid;
 use sqlx::{PgConnection, PgPool};
 
-use super::import::text::{clean, clean_opt, parse_frequency};
+use super::import::text::{clean, clean_opt};
+use super::sheet_sync::parse::frequency_from_label;
 use crate::api::equipment::EquipmentInput;
 use crate::api::validate::{check_code, check_name, check_optional};
 
@@ -46,16 +47,8 @@ pub struct Normalized {
     pub location: Option<String>,
     pub model_code: Option<String>,
     pub frequency_label: String,
-    pub frequency_months: i32,
-}
-
-/// "12 tháng" và "1 năm" là một: luôn lưu dạng chuẩn để dữ liệu không bị lẫn nhiều cách viết.
-fn canonical_frequency(months: i32) -> String {
-    if months % 12 == 0 {
-        format!("{} năm", months / 12)
-    } else {
-        format!("{months} tháng")
-    }
+    /// `None` khi thiết bị chưa đặt tần suất hoặc "Không áp dụng" (không lên lịch bảo trì).
+    pub frequency_months: Option<i32>,
 }
 
 /// Chuẩn hóa và kiểm tra dữ liệu nhập. `creating = false` thì bỏ qua mã (mã không được sửa).
@@ -78,8 +71,8 @@ pub fn normalize(input: &EquipmentInput, creating: bool) -> Result<Normalized, S
     let model_code = clean_opt(&input.model_code);
     check_optional("Mã thiết bị (model)", model_code.as_deref(), 100)?;
 
-    let frequency_months = parse_frequency(&input.frequency_label).ok_or_else(|| {
-        "Tần suất không hợp lệ (ví dụ: 1 tháng, 3 tháng, 6 tháng, 1 năm).".to_string()
+    let (frequency_label, frequency_months) = frequency_from_label(&input.frequency_label).ok_or_else(|| {
+        "Tần suất không hợp lệ (ví dụ: 1 tháng, 3 tháng, 6 tháng, 1 năm, Không áp dụng).".to_string()
     })?;
 
     Ok(Normalized {
@@ -88,7 +81,7 @@ pub fn normalize(input: &EquipmentInput, creating: bool) -> Result<Normalized, S
         group,
         location,
         model_code,
-        frequency_label: canonical_frequency(frequency_months),
+        frequency_label,
         frequency_months,
     })
 }
@@ -363,10 +356,18 @@ mod tests {
         assert_eq!(n.name, "Bơm nước");
         assert_eq!(n.location, None);
         assert_eq!(n.frequency_label, "6 tháng");
-        assert_eq!(n.frequency_months, 6);
+        assert_eq!(n.frequency_months, Some(6));
 
         // "12 tháng" và "1 năm" cùng một dạng chuẩn
         assert_eq!(normalize(&input("A1", "x", "g", "12 tháng"), true).unwrap().frequency_label, "1 năm");
+    }
+
+    #[test]
+    fn accepts_unscheduled_frequencies() {
+        let na = normalize(&input("A1", "x", "g", "Không áp dụng"), true).unwrap();
+        assert_eq!((na.frequency_label.as_str(), na.frequency_months), ("Không áp dụng", None));
+        let unset = normalize(&input("A1", "x", "g", "Chưa đặt"), true).unwrap();
+        assert_eq!((unset.frequency_label.as_str(), unset.frequency_months), ("Chưa đặt", None));
     }
 
     #[test]
@@ -375,6 +376,7 @@ mod tests {
         assert!(normalize(&input("A1", "  ", "g", "6 tháng"), true).is_err()); // tên trống
         assert!(normalize(&input("A1", "x", " ", "6 tháng"), true).is_err()); // chưa chọn nhóm
         assert!(normalize(&input("A1", "x", "g", "7 ngày"), true).is_err()); // tần suất lạ
+        assert!(normalize(&input("A1", "x", "g", " "), true).is_err()); // tần suất bỏ trống khi tự nhập
         // Khi sửa, mã không được kiểm tra (mã không đổi)
         assert!(normalize(&input("", "x", "g", "3 tháng"), false).is_ok());
     }
