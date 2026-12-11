@@ -246,7 +246,10 @@ pub async fn test_sheet_source(
         return Ok(SheetCheckResult::failure("Thiếu nguồn cần kiểm tra"));
     };
 
-    let result = match sheets::fetch_values(&sheet_id, &range).await {
+    // Kiểm tra chỉ cần đọc thử vài dòng đầu, không tải cả sheet lớn.
+    let probe = sheets::preview_range(&range, header_row.max(0) as usize + 60);
+    let limited = probe != range;
+    let result = match sheets::fetch_values(&sheet_id, &probe).await {
         Ok(rows) if rows.iter().all(|r| r.iter().all(|c| c.trim().is_empty())) => {
             SheetCheckResult::failure(sheets::user_message(&SheetError::Empty, &sheet_id, &range, None))
         }
@@ -254,7 +257,11 @@ pub async fn test_sheet_source(
             let (headers, sample) = split_preview(&rows, header_row);
             SheetCheckResult {
                 ok: true,
-                message: format!("Kết nối được, đọc {} dòng", rows.len()),
+                message: if limited {
+                    format!("Kết nối được, đọc thử {} dòng đầu", rows.len())
+                } else {
+                    format!("Kết nối được, đọc {} dòng", rows.len())
+                },
                 total_rows: rows.len(),
                 headers,
                 sample,

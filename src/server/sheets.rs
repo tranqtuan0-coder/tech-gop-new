@@ -38,6 +38,10 @@ pub enum SheetError {
     BadKey,
     Network,
     Empty,
+    /// Dự án Google Cloud của khóa chưa bật Google Sheets API.
+    ApiDisabled,
+    /// File là Excel (.xlsx) lưu trên Drive, không phải Google Sheet gốc.
+    NotGoogleSheet,
     Other(u16),
 }
 
@@ -106,7 +110,17 @@ async fn access_token(client: &reqwest::Client) -> Result<String, SheetError> {
 
 /// Pure: map a Google HTTP failure to a SheetError (AC-05).
 pub fn classify(status: u16, body: &str) -> SheetError {
-    if status == 403 || body.contains("PERMISSION_DENIED") {
+    // 403 vì dự án Google Cloud chưa bật Sheets API: chia sẻ sheet lại cũng không hết lỗi, nên phải báo riêng.
+    let api_off = body.contains("SERVICE_DISABLED")
+        || body.contains("accessNotConfigured")
+        || body.contains("has not been used in project");
+    if status == 403 && api_off {
+        SheetError::ApiDisabled
+    } else if status == 400
+        && (body.contains("not supported for this document") || body.contains("FAILED_PRECONDITION"))
+    {
+        SheetError::NotGoogleSheet
+    } else if status == 403 || body.contains("PERMISSION_DENIED") {
         SheetError::NotShared
     } else if status == 404 {
         SheetError::NotFound
@@ -131,7 +145,29 @@ pub fn user_message(e: &SheetError, sheet_id: &str, range: &str, sa_email: Optio
         SheetError::BadKey => "Khóa Service Account (GOOGLE_SA_KEY_JSON) thiếu hoặc sai.".to_string(),
         SheetError::Network => "Không kết nối được Google. Thử lại sau.".to_string(),
         SheetError::Empty => format!("Sheet không có dữ liệu trong vùng {range}"),
+        SheetError::ApiDisabled => {
+            "Dự án Google Cloud của khóa này chưa bật Google Sheets API. Bật API đó rồi thử lại (chia sẻ lại sheet sẽ không hết lỗi)."
+                .to_string()
+        }
+        SheetError::NotGoogleSheet => {
+            "File này là Excel (.xlsx) lưu trên Drive, không phải Google Sheet gốc. Mở file, chọn Tệp → Lưu dưới dạng Google Trang tính, rồi dùng ID của file mới."
+                .to_string()
+        }
         SheetError::Other(s) => format!("Google trả lỗi {s}. Thử lại sau."),
+    }
+}
+
+/// Rút gọn vùng đọc toàn cột ("Tab!A:Z") thành vùng có giới hạn dòng ("Tab!A1:Z{max_rows}") để kiểm tra nhanh.
+/// Vùng đã có số dòng hoặc chỉ là tên tab thì giữ nguyên.
+pub fn preview_range(range: &str, max_rows: usize) -> String {
+    let (prefix, cells) = match range.rfind('!') {
+        Some(p) => (&range[..=p], &range[p + 1..]),
+        None => ("", range),
+    };
+    let is_col = |s: &str| !s.is_empty() && s.len() <= 3 && s.chars().all(|c| c.is_ascii_alphabetic());
+    match cells.split_once(':') {
+        Some((a, b)) if is_col(a) && is_col(b) => format!("{prefix}{a}1:{b}{max_rows}"),
+        _ => range.to_string(),
     }
 }
 
@@ -254,6 +290,33 @@ mod tests {
         assert_eq!(classify(401, ""), SheetError::BadKey);
         assert_eq!(classify(500, "x"), SheetError::Other(500));
         assert_eq!(classify(400, "other"), SheetError::Other(400));
+    }
+
+    #[test]
+    fn classify_api_disabled_and_xlsx() {
+        let off = r#"{"error":{"code":403,"status":"PERMISSION_DENIED","details":[{"reason":"SERVICE_DISABLED"}]}}"#;
+        assert_eq!(classify(403, off), SheetError::ApiDisabled);
+        assert_eq!(classify(403, "The caller does not have permission"), SheetError::NotShared);
+        assert_eq!(classify(403, ""), SheetError::NotShared);
+        assert_eq!(
+            classify(400, "This operation is not supported for this document"),
+            SheetError::NotGoogleSheet
+        );
+        assert_eq!(classify(400, r#"{"status":"FAILED_PRECONDITION"}"#), SheetError::NotGoogleSheet);
+        assert!(user_message(&SheetError::ApiDisabled, ID, "A:Z", Some("sa@x.iam")).contains("Google Sheets API"));
+        // Không được bảo người dùng share lại khi lỗi là API chưa bật
+        assert!(!user_message(&SheetError::ApiDisabled, ID, "A:Z", Some("sa@x.iam")).contains("sa@x.iam"));
+        assert!(user_message(&SheetError::NotGoogleSheet, ID, "A:Z", None).contains(".xlsx"));
+    }
+
+    #[test]
+    fn preview_range_limits_rows() {
+        assert_eq!(preview_range("A:Z", 60), "A1:Z60");
+        assert_eq!(preview_range("Sheet1!A:Z", 61), "Sheet1!A1:Z61");
+        assert_eq!(preview_range("'Danh sách'!A:AB", 60), "'Danh sách'!A1:AB60");
+        assert_eq!(preview_range("Sheet1!A2:F500", 60), "Sheet1!A2:F500");
+        assert_eq!(preview_range("Sheet1", 60), "Sheet1");
+        assert_eq!(preview_range("'Tab: 1'!A:C", 10), "'Tab: 1'!A1:C10");
     }
 
     #[test]

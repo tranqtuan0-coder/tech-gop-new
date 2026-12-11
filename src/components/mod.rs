@@ -22,4 +22,5 @@ pub mod segmented;
 pub mod settings_accounts;
 pub mod slow_hint;
 pub mod settings_logs;
+pub mod settings_sheets;
 pub mod toast;

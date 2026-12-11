@@ -7,6 +7,7 @@ use crate::components::page::PageHeader;
 use crate::components::segmented::Segmented;
 use crate::components::settings_accounts::AccountsPanel;
 use crate::components::settings_logs::{AuditPanel, ExportLogPanel, LoginLogPanel};
+use crate::components::settings_sheets::SheetSourcesPanel;
 use crate::state::UserContext;
 
 static ADMIN_TABS: &[&str] = &[
@@ -15,6 +16,7 @@ static ADMIN_TABS: &[&str] = &[
     "Nhật ký thay đổi",
     "Nhật ký tải dữ liệu",
     "Nhật ký đăng nhập",
+    "Nguồn Google Sheet",
 ];
 
 #[component]
@@ -98,6 +100,7 @@ fn AdminSettings(user: CurrentUser) -> impl IntoView {
             1 => view! { <AccountsPanel /> }.into_any(),
             2 => view! { <AuditPanel /> }.into_any(),
             3 => view! { <ExportLogPanel /> }.into_any(),
+            5 => view! { <SheetSourcesPanel /> }.into_any(),
             _ => view! { <LoginLogPanel /> }.into_any(),
         }}
     }
