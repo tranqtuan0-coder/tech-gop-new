@@ -174,7 +174,7 @@ pub fn EquipmentTable(data: EquipmentRows, filter: RwSignal<EquipmentFilter>) ->
                 </div>
             })}
 
-                            <div class="flex items-center gap-2">
+            <div class="flex items-center justify-center gap-2 border-t border-white/5 px-3 py-3 text-sm text-slate-400 md:justify-end md:px-4">
                     <button
                         type="button"
                         class="rounded-full border border-white/10 px-3 py-1.5 transition enabled:hover:bg-white/5 enabled:hover:text-white disabled:opacity-40"
