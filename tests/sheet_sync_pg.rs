@@ -4,7 +4,7 @@
 #![cfg(feature = "ssr")]
 
 use maintenance_dashboard::server::sheet_sources::SheetSourceRow;
-use maintenance_dashboard::server::sheet_sync::db::run_rows;
+use maintenance_dashboard::server::sheet_sync::db::{run_rows, SyncError};
 use sqlx::postgres::PgPoolOptions;
 use sqlx::types::Uuid;
 use sqlx::PgPool;
@@ -206,7 +206,10 @@ async fn sheet_sync_against_postgres() {
     // Thiếu cột bắt buộc: bị chặn, không ghi gì
     let mut bad = equipment_sheet();
     bad[0][4] = "CỘT LẠ".to_string();
-    let p = run_rows(&pool, actor, &eq, &bad, true).await.expect("blocked");
-    assert!(!p.ok);
-    assert!(!p.message.is_empty());
+    let before = count(&pool, "SELECT count(*) FROM maintenance_history").await;
+    match run_rows(&pool, actor, &eq, &bad, true).await {
+        Err(SyncError::Blocked(m)) => assert!(m.contains("TÊN THIẾT BỊ"), "{m}"),
+        other => panic!("phải bị chặn vì thiếu cột: {other:?}"),
+    }
+    assert_eq!(count(&pool, "SELECT count(*) FROM maintenance_history").await, before);
 }
