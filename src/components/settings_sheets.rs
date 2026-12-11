@@ -4,6 +4,7 @@ use leptos::prelude::*;
 
 use super::equipment_table::{ErrorNotice, TableSkeleton};
 use super::modal::Modal;
+use super::sheet_sync_modal::SheetSyncModal;
 use super::toast::Toasts;
 use crate::api::sheet_sources::{
     create_sheet_source, delete_sheet_source, list_sheet_sources, set_sheet_source_active, sheet_account_info,
@@ -47,6 +48,8 @@ pub fn SheetSourcesPanel() -> impl IntoView {
     // None = không mở; Some(None) = thêm mới; Some(Some(item)) = sửa
     let form_open = RwSignal::new(None::<Option<SheetSourceItem>>);
     let delete_target = RwSignal::new(None::<SheetSourceItem>);
+    // Nguồn đang mở hộp thoại đồng bộ
+    let sync_target = RwSignal::new(None::<SheetSourceItem>);
     let on_changed = Callback::new(move |_: ()| refresh.update(|n| *n += 1));
 
     view! {
@@ -76,6 +79,7 @@ pub fn SheetSourcesPanel() -> impl IntoView {
                             items=items
                             form_open=form_open
                             delete_target=delete_target
+                            sync_target=sync_target
                             on_changed=on_changed
                         />
                     }
@@ -97,6 +101,16 @@ pub fn SheetSourcesPanel() -> impl IntoView {
                         form_open.set(None);
                         on_changed.run(());
                     })
+                />
+            })
+        }}
+        {move || {
+            sync_target.get().map(|item| view! {
+                <SheetSyncModal
+                    source_id=item.id.clone()
+                    label=item.label.clone()
+                    on_close=Callback::new(move |_| sync_target.set(None))
+                    on_done=on_changed
                 />
             })
         }}
@@ -145,8 +159,10 @@ fn SourceGroups(
     items: Vec<SheetSourceItem>,
     form_open: RwSignal<Option<Option<SheetSourceItem>>>,
     delete_target: RwSignal<Option<SheetSourceItem>>,
+    sync_target: RwSignal<Option<SheetSourceItem>>,
     on_changed: Callback<()>,
 ) -> impl IntoView {
+    let on_sync = Callback::new(move |i: SheetSourceItem| sync_target.set(Some(i)));
     let on_edit = Callback::new(move |i: SheetSourceItem| form_open.set(Some(Some(i))));
     let on_delete = Callback::new(move |i: SheetSourceItem| delete_target.set(Some(i)));
 
@@ -161,7 +177,7 @@ fn SourceGroups(
                 let cards = in_group
                     .into_iter()
                     .map(|item| {
-                        view! { <SourceCard item=item on_edit=on_edit on_delete=on_delete on_changed=on_changed /> }
+                        view! { <SourceCard item=item on_edit=on_edit on_delete=on_delete on_sync=on_sync on_changed=on_changed /> }
                     })
                     .collect_view();
                 view! { <div class="space-y-3">{cards}</div> }.into_any()
@@ -183,6 +199,7 @@ fn SourceCard(
     item: SheetSourceItem,
     on_edit: Callback<SheetSourceItem>,
     on_delete: Callback<SheetSourceItem>,
+    on_sync: Callback<SheetSourceItem>,
     on_changed: Callback<()>,
 ) -> impl IntoView {
     let toasts = expect_context::<Toasts>();
@@ -224,10 +241,11 @@ fn SourceCard(
 
     let item_edit = item.clone();
     let item_delete = item.clone();
+    let item_sync = item.clone();
     let badge = if is_active {
-        view! { <span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-medium text-emerald-300">"Đang bật"</span> }
+        view! { <span class="rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-medium text-emerald-300">"Đang bật"</span> }.into_any()
     } else {
-        view! { <span class="rounded-full bg-slate-400/15 px-2.5 py-1 text-xs font-medium text-slate-300">"Đã tắt"</span> }
+        view! { <span class="rounded-full bg-slate-400/15 px-2.5 py-1 text-xs font-medium text-slate-300">"Đã tắt"</span> }.into_any()
     };
 
     view! {
@@ -251,6 +269,15 @@ fn SourceCard(
                     on:click=move |_| { live.set(None); test.dispatch(()); }
                 >
                     {move || if test.pending().get() { "Đang kiểm tra..." } else { "Kiểm tra kết nối" }}
+                </button>
+                <button
+                    type="button"
+                    class=SMALL_BTN_CLASS
+                    disabled=move || busy.get() || !is_active
+                    title=if is_active { "Đọc sheet, xem trước rồi lưu vào ứng dụng" } else { "Bật nguồn trước khi đồng bộ" }
+                    on:click=move |_| on_sync.run(item_sync.clone())
+                >
+                    "Đồng bộ"
                 </button>
                 <button type="button" class=SMALL_BTN_CLASS disabled=move || busy.get() on:click=move |_| on_edit.run(item_edit.clone())>
                     "Sửa"

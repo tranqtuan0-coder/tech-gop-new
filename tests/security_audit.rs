@@ -20,6 +20,8 @@ const USER: &[&str] = &[
     "reconcile_month",
     "dashboard_data",
     "list_executions",
+    "list_repairs",
+    "equipment_maintenance_log",
 ];
 
 /// Editor và Admin: GHI dữ liệu bảo trì.
@@ -57,6 +59,8 @@ const ADMIN: &[&str] = &[
     "delete_sheet_source",
     "test_sheet_source",
     "sheet_account_info",
+    "preview_sheet_sync",
+    "commit_sheet_sync",
 ];
 
 struct ServerFn {
