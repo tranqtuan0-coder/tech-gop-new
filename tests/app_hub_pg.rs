@@ -112,9 +112,13 @@ async fn app_hub_toggles_apps_independently() {
     assert_eq!(c.status("POST", "/api/mail/scan_mail123", &viewer_tok).await.0, 403);
     assert_eq!(c.status("GET", "/events/admin", &admin_tok).await.0, 200);
 
-    // 2. Tắt "Bảo trì": chỉ đúng app này bị chặn, kể cả với quản trị viên
+    // 2. Tắt "Bảo trì": chỉ đúng app này bị chặn, trừ quản trị viên (vẫn xem được)
     apps::set_enabled(&pool, admin_id, "maintenance", false).await.unwrap();
-    for tok in [&admin_tok, &editor_tok, &viewer_tok] {
+    for p in ["/dashboard", "/equipment/A1"] {
+        assert_eq!(c.status("GET", p, &admin_tok).await.0, 200, "admin vẫn xem được {p}");
+    }
+    assert_eq!(c.status("POST", "/api/maintenance/list_equipment123", &admin_tok).await.0, 200);
+    for tok in [&editor_tok, &viewer_tok] {
         let (s, loc) = c.status("GET", "/dashboard", tok).await;
         assert_eq!((s, loc.as_str()), (303, "/?app=maintenance&why=off"));
         assert_eq!(c.status("GET", "/equipment/A1", tok).await.0, 303);
@@ -171,11 +175,17 @@ async fn app_hub_toggles_apps_independently() {
     assert_eq!(fmap["maintenance.sheet_sync"].allowed_roles, vec!["ADMIN".to_string()]);
     assert_eq!(fmap["maintenance.overview"].allowed_roles.len(), 3);
 
-    // 8a. Tắt "Xem thiết bị": chỉ đúng tính năng này bị chặn, kể cả với quản trị viên
+    // 8a. Tắt "Xem thiết bị": chỉ đúng tính năng này bị chặn, trừ quản trị viên
     let audit_before: i64 = sqlx::query_scalar("SELECT count(*) FROM maintenance_history WHERE entity_type = 'app'")
         .fetch_one(&pool).await.unwrap();
     apps::set_feature_enabled(&pool, admin_id, "maintenance.equipment_view", false).await.unwrap();
+    assert_eq!(c.status("GET", "/equipment/A1", &admin_tok).await.0, 200, "admin vẫn xem được");
+    assert_eq!(c.status("POST", "/api/maintenance/list_equipment123", &admin_tok).await.0, 200);
     for tok in [&admin_tok, &editor_tok, &viewer_tok] {
+        if tok == &admin_tok {
+            assert_eq!(c.status("GET", "/dashboard", tok).await.0, 200);
+            continue;
+        }
         let (s, loc) = c.status("GET", "/equipment/A1", tok).await;
         assert_eq!((s, loc.as_str()), (303, "/?app=maintenance&why=off&feature=maintenance.equipment_view"));
         assert_eq!(c.status("POST", "/api/maintenance/list_equipment123", tok).await.0, 403);
@@ -215,10 +225,11 @@ async fn app_hub_toggles_apps_independently() {
     assert_eq!(c.status("GET", "/events", &viewer_tok).await.0, 200);
     apps::set_feature_enabled(&pool, admin_id, "events.stage", true).await.unwrap();
 
-    // 8e. Tắt cả app thắng tính năng: chuyển hướng ở mức app, không nêu tính năng
+    // 8e. Tắt cả app thắng tính năng: chuyển hướng ở mức app, không nêu tính năng. Admin vẫn vào được
     apps::set_enabled(&pool, admin_id, "events", false).await.unwrap();
-    let (s, loc) = c.status("GET", "/events/7/stage", &admin_tok).await;
+    let (s, loc) = c.status("GET", "/events/7/stage", &editor_tok).await;
     assert_eq!((s, loc.as_str()), (303, "/?app=events&why=off"));
+    assert_eq!(c.status("GET", "/events/7/stage", &admin_tok).await.0, 200);
     apps::set_enabled(&pool, admin_id, "events", true).await.unwrap();
 
     // 8f. Dữ liệu sai bị từ chối

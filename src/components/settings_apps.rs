@@ -26,9 +26,9 @@ pub fn AppsPanel() -> impl IntoView {
 
     view! {
         <p class="mb-4 text-sm text-slate-400">
-            "Tắt một ứng dụng thì mọi người (kể cả quản trị viên) không vào được ứng dụng đó, các ứng dụng khác vẫn chạy bình thường. "
+            "Tắt một ứng dụng thì mọi người trừ quản trị viên không vào được ứng dụng đó, các ứng dụng khác vẫn chạy bình thường. "
             "Trong mỗi ứng dụng có thể tắt riêng từng tính năng và đặt vai trò được dùng; tắt một tính năng không ảnh hưởng tính năng khác. "
-            "Trang đăng nhập, hub và Cài đặt luôn bật. Quản trị viên luôn được dùng ứng dụng và tính năng đang bật. "
+            "Trang đăng nhập, hub và Cài đặt luôn bật. Quản trị viên luôn xem và dùng được mọi ứng dụng, tính năng, kể cả khi đang tắt. "
             "Công tắc chỉ thu hẹp được quyền: một tính năng chỉ dành cho biên tập viên trở lên sẽ không mở cho người chỉ xem."
         </p>
         <Transition fallback=|| view! { <TableSkeleton /> }>

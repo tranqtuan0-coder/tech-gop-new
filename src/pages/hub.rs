@@ -101,6 +101,11 @@ fn AppGrid(list: Vec<AppCard>) -> impl IntoView {
                             {a.icon.clone()}
                         </span>
                         <span class="text-base font-semibold text-white group-hover:text-cyan-200">{a.name.clone()}</span>
+                        {(!a.enabled).then(|| view! {
+                            <span class="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-200">
+                                "Đang tắt · chỉ quản trị viên thấy"
+                            </span>
+                        })}
                     </div>
                     <p class="mt-3 text-sm text-slate-400">{a.description.clone()}</p>
                 </A>

@@ -19,11 +19,12 @@ Hệ thống gồm ba lớp:
 
 Quy tắc quyết định (một chỗ duy nhất: `decide` trong `src/server/apps.rs`):
 
-1. Mục đang **tắt** thì chặn **tất cả**, kể cả ADMIN (muốn dùng phải bật lại trong Cài đặt).
-2. Mục đang bật: ADMIN luôn được vào.
+1. **ADMIN luôn được vào và xem được mọi thứ**, kể cả app/tính năng đang tắt (công tắc chỉ dành cho người khác). Trên hub, app đang tắt vẫn hiện cho admin kèm nhãn "Đang tắt · chỉ quản trị viên thấy".
+2. Mục đang **tắt** thì chặn mọi vai trò khác.
 3. Vai trò khác chỉ được vào nếu có trong danh sách `allowed_roles` của mục đó.
 4. Chưa biết người dùng (`None`, chưa đăng nhập): chỉ bị chặn khi mục tắt. Việc bắt đăng nhập do lớp `require_login` và các hàm `require_*` lo.
 5. Một yêu cầu phải qua **app trước, rồi tính năng**. Tắt cả app thắng mọi công tắc tính năng bên trong.
+6. Hệ quả: tắt một tính năng **không** ngăn admin dùng nó (kể cả tính năng ghi như "Sửa lịch tháng"). Công tắc nhằm khóa người dùng khác; quyền hạn của admin vẫn do `require_admin` và các hàm `require_*` quyết định như cũ. Nếu sau này cần "tắt cho cả admin" hoặc "admin chỉ xem, không sửa", đổi trong `decide` và `guard`.
 
 **Công tắc chỉ thu hẹp quyền, không mở rộng.** Mỗi tính năng có `min_role` (mức thấp nhất mà code cho phép). Ví dụ "Đồng bộ Google Sheet" có `min_role = ADMIN`: dù ai đặt EDITOR vào danh sách, server sẽ bỏ vai trò đó khi lưu (`clean_feature_roles`), và chính hàm server vẫn gọi `require_admin()`. Công tắc là lớp chặn **thêm**, không thay thế `require_*` trong từng hàm.
 
