@@ -1,27 +1,16 @@
 use leptos::prelude::*;
+use leptos_router::hooks::use_query_map;
 
 use crate::api::auth::CurrentUser;
 use crate::api::settings::{role_badge_class, role_label};
 use crate::components::equipment_table::TableSkeleton;
 use crate::components::page::PageHeader;
-use crate::components::segmented::Segmented;
 use crate::components::settings_accounts::AccountsPanel;
 use crate::components::settings_apps::AppsPanel;
 use crate::components::settings_logs::{AuditPanel, ExportLogPanel, LoginLogPanel};
-use crate::components::settings_mail::MailScanPanel;
-use crate::components::settings_sheets::SheetSourcesPanel;
+use crate::components::nav::settings_tab_key;
+use crate::components::settings_sources::DataSourcesPanel;
 use crate::state::UserContext;
-
-static ADMIN_TABS: &[&str] = &[
-    "Tài khoản của tôi",
-    "Người dùng",
-    "Nhật ký thay đổi",
-    "Nhật ký tải dữ liệu",
-    "Nhật ký đăng nhập",
-    "Nguồn Google Sheet",
-    "Quét mail",
-    "Ứng dụng",
-];
 
 #[component]
 pub fn SettingsPage() -> impl IntoView {
@@ -89,25 +78,23 @@ fn MyAccount(user: CurrentUser) -> impl IntoView {
     }
 }
 
-/// Quản trị viên: tám thẻ. Mỗi thẻ chỉ được dựng (và chỉ gọi server) khi đang chọn.
+/// Quản trị viên: các tab chọn bằng `?tab=<khóa>` trên URL. Thanh tab nằm ở hàng menu con dưới QUẢN TRỊ
+/// (`SETTINGS_TABS` trong `components/nav.rs`). Mỗi tab chỉ được dựng (và chỉ gọi server) khi đang chọn.
 #[component]
 fn AdminSettings(user: CurrentUser) -> impl IntoView {
-    let tab = RwSignal::new(1usize);
-    let user_for_account = user.clone();
-
+    let query = use_query_map();
     view! {
-        <div class="mb-4">
-            <Segmented options=ADMIN_TABS selected=tab />
-        </div>
-                {move || match tab.get() {
-            0 => view! { <MyAccount user=user_for_account.clone() /> }.into_any(),
-            1 => view! { <AccountsPanel /> }.into_any(),
-            2 => view! { <AuditPanel /> }.into_any(),
-            3 => view! { <ExportLogPanel /> }.into_any(),
-            5 => view! { <SheetSourcesPanel /> }.into_any(),
-            6 => view! { <MailScanPanel /> }.into_any(),
-            7 => view! { <AppsPanel /> }.into_any(),
-            _ => view! { <LoginLogPanel /> }.into_any(),
+        {move || {
+            let tab = query.get().get("tab");
+            match settings_tab_key(tab.as_deref()) {
+                "account" => view! { <MyAccount user=user.clone() /> }.into_any(),
+                "audit" => view! { <AuditPanel /> }.into_any(),
+                "exports" => view! { <ExportLogPanel /> }.into_any(),
+                "logins" => view! { <LoginLogPanel /> }.into_any(),
+                "sources" => view! { <DataSourcesPanel /> }.into_any(),
+                "apps" => view! { <AppsPanel /> }.into_any(),
+                _ => view! { <AccountsPanel /> }.into_any(),
+            }
         }}
     }
 }

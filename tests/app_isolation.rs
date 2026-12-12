@@ -23,7 +23,7 @@ const CORE_FUNCTIONS: &[&str] = &["current_month", "current_user"];
 fn app_of_event_fn(name: &str) -> Option<Option<&'static str>> {
     Some(match name {
         "load_week" | "get_event" | "get_stage" => Some("events"),
-        "load_banquet" | "load_banquet_week" | "sync_banquet" => Some("banquet"),
+        "load_banquet" | "load_banquet_week" | "preview_banquet_sync" | "commit_banquet_sync" => Some("banquet"),
         "refresh_mail" | "scan_mail" => Some("mail"),
         "current_user" => None,
         _ => return None,

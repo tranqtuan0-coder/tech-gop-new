@@ -212,4 +212,44 @@ async fn sheet_sync_against_postgres() {
         other => panic!("phải bị chặn vì thiếu cột: {other:?}"),
     }
     assert_eq!(count(&pool, "SELECT count(*) FROM maintenance_history").await, before);
+
+    // ---------------- Banquet (đọc theo vị trí cột C..G) ----------------
+    use maintenance_dashboard::event_visual::server::banquet::run_rows as banquet_run;
+    let bq = |date: &str, time: &str, name: &str, guests: &str, hall: &str| row(&["", "", date, time, name, guests, hall]);
+    let header = row(&["", "", "DATE", "TIME", "SỰ KIỆN", "KHÁCH", "SẢNH"]);
+    let bs = insert_source(&pool, "banquet", "Lịch Banquet", &"d".repeat(30)).await;
+    let sheet1 = vec![
+        header.clone(),
+        bq("3/1/2026", "11:00 - 14:00", "Tiệc A", "100", "Sảnh 1"),
+        bq("4/1/2026", "18:00 - 22:00", "Tiệc B", "200", "Sảnh 2"),
+    ];
+    // Xem trước: đếm đúng và KHÔNG ghi gì
+    let p = banquet_run(&pool, actor, &bs, sheet1.clone(), false).await.expect("preview banquet");
+    assert!(p.ok && !p.committed, "{p:?}");
+    assert_eq!((p.total_rows, p.new_rows, p.unchanged_rows, p.not_in_sheet_total), (2, 2, 0, 0), "{p:?}");
+    assert_eq!(count(&pool, "SELECT count(*) FROM banquet_events").await, 0);
+    // Đồng bộ thật
+    let p = banquet_run(&pool, actor, &bs, sheet1.clone(), true).await.expect("commit banquet");
+    assert!(p.committed && p.message.contains("2 dòng"), "{p:?}");
+    assert_eq!(count(&pool, "SELECT count(*) FROM banquet_events").await, 2);
+    assert_eq!(count(&pool, "SELECT count(*) FROM maintenance_history WHERE entity_type = 'sheet_source' AND summary LIKE 'Đồng bộ Banquet%'").await, 1);
+    // Sheet đổi: bỏ Tiệc B, thêm Tiệc C. Xem trước: 1 mới, 1 không đổi, 1 sẽ bị xóa; bảng chưa đổi
+    let sheet2 = vec![
+        header.clone(),
+        bq("3/1/2026", "11:00 - 14:00", "Tiệc A", "100", "Sảnh 1"),
+        bq("5/1/2026", "11:00 - 14:00", "Tiệc C", "50", "Sảnh 3"),
+    ];
+    let p = banquet_run(&pool, actor, &bs, sheet2.clone(), false).await.expect("preview 2");
+    assert_eq!((p.new_rows, p.unchanged_rows, p.not_in_sheet_total), (1, 1, 1), "{p:?}");
+    assert_eq!(count(&pool, "SELECT count(*) FROM banquet_events WHERE event_name = 'Tiệc B'").await, 1);
+    banquet_run(&pool, actor, &bs, sheet2, true).await.expect("commit 2");
+    assert_eq!(count(&pool, "SELECT count(*) FROM banquet_events").await, 2);
+    assert_eq!(count(&pool, "SELECT count(*) FROM banquet_events WHERE event_name = 'Tiệc B'").await, 0);
+    assert_eq!(count(&pool, "SELECT count(*) FROM banquet_events WHERE event_name = 'Tiệc C'").await, 1);
+    // Sheet không có dòng ngày hợp lệ: bị chặn, giữ nguyên dữ liệu cũ
+    match banquet_run(&pool, actor, &bs, vec![header], true).await {
+        Err(SyncError::Blocked(m)) => assert!(m.contains("giữ nguyên"), "{m}"),
+        other => panic!("phải bị chặn khi không có dòng hợp lệ: {other:?}"),
+    }
+    assert_eq!(count(&pool, "SELECT count(*) FROM banquet_events").await, 2);
 }

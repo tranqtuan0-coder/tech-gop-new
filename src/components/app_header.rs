@@ -1,10 +1,10 @@
 //! Shared dark header (top bar + main menu + optional sub menu) used by every page after login.
 use leptos::prelude::*;
 use leptos_router::components::A;
-use leptos_router::hooks::use_location;
+use leptos_router::hooks::{use_location, use_query_map};
 
 use super::icons::{Icon, IconKind};
-use super::nav::{active_section, is_active, sub_items, SECTIONS};
+use super::nav::{active_section, sub_item_active, sub_items, SECTIONS};
 use crate::api::auth::logout;
 use crate::browser::hard_navigate;
 use crate::home::config::{APP_NAME, SUBTITLE};
@@ -148,6 +148,7 @@ fn BottomNav() -> impl IntoView {
     let user = expect_context::<UserContext>();
     let apps = expect_context::<AppsContext>();
     let path = use_location().pathname;
+    let query = use_query_map();
     let open = RwSignal::new(false);
     // Chuyển trang xong thì đóng danh sách
     Effect::new(move |_| {
@@ -166,6 +167,7 @@ fn BottomNav() -> impl IntoView {
                 <Suspense fallback=|| ()>
                     {move || {
                         let p = path.get();
+                        let tab = query.get().get("tab");
                         let current = active_section(&p);
                         let admin = is_admin_user(user);
                         let sections = SECTIONS
@@ -184,7 +186,7 @@ fn BottomNav() -> impl IntoView {
                             .iter()
                             .filter(|it| app_visible(apps, crate::apps::app_for_path(it.href)))
                             .map(|it| {
-                                let cls = if is_active(&p, it.href) {
+                                let cls = if sub_item_active(&p, tab.as_deref(), it) {
                                     "bg-white/10 text-cyan-300"
                                 } else {
                                     "text-slate-400 active:text-white"
@@ -270,10 +272,12 @@ fn SubMenu() -> impl IntoView {
     let user = expect_context::<UserContext>();
     let apps = expect_context::<AppsContext>();
     let path = use_location().pathname;
+    let query = use_query_map();
     view! {
         <Suspense fallback=|| ()>
             {move || {
                 let p = path.get();
+                let tab = query.get().get("tab");
                 let sec = active_section(&p);
                 let items = sub_items(sec);
                 // The QUẢN TRỊ sub menu is for admins only.
@@ -285,7 +289,7 @@ fn SubMenu() -> impl IntoView {
                     // Mục thuộc app nào thì chỉ hiện khi app đó dùng được (suy ra từ đường dẫn)
                     .filter(|it| app_visible(apps, crate::apps::app_for_path(it.href)))
                     .map(|it| {
-                        let cls = if is_active(&p, it.href) {
+                        let cls = if sub_item_active(&p, tab.as_deref(), it) {
                             "bg-white/10 text-white"
                         } else {
                             "text-slate-400 hover:text-white"

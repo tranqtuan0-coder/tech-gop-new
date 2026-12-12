@@ -1,6 +1,5 @@
 use crate::components::app_header::AppHeader;
 use crate::event_visual::api::*;
-use leptos::form::ActionForm;
 use leptos::prelude::*;
 use leptos_router::components::{Redirect, A};
 use leptos_router::hooks::{use_params_map, use_query_map};
@@ -89,25 +88,19 @@ fn Protected(#[prop(optional)] admin: bool, children: ChildrenFn) -> impl IntoVi
 #[component]
 pub fn HomePage() -> impl IntoView {
     let query = use_query_map();
-    let refresh = ServerAction::<RefreshMail>::new();
     let data = Resource::new(
         move || {
             let q = query.get();
-            (
-                q.get("y").and_then(|v| v.parse::<i32>().ok()),
-                q.get("w").and_then(|v| v.parse::<u32>().ok()),
-                // Quét mail xong thì nạp lại lịch.
-                refresh.version().get(),
-            )
+            (q.get("y").and_then(|v| v.parse::<i32>().ok()), q.get("w").and_then(|v| v.parse::<u32>().ok()))
         },
-        |(y, w, _)| load_week(y, w),
+        |(y, w)| load_week(y, w),
     );
     view! {
         <Protected>
             <Transition fallback=|| view! { <p class="loading">"ĐANG TẢI LỊCH…"</p> }>
                 {move || Suspend::new(async move {
                     match data.await {
-                        Ok(w) => view! { <WeekPage w refresh/> }.into_any(),
+                        Ok(w) => view! { <WeekPage w/> }.into_any(),
                         Err(e) => view! { <p class="error">{err_text(&e)}</p> }.into_any(),
                     }
                 })}
@@ -124,21 +117,8 @@ fn slot_label(slot: i32) -> &'static str {
 }
 
 #[component]
-fn WeekPage(w: WeekView, refresh: ServerAction<RefreshMail>) -> impl IntoView {
+fn WeekPage(w: WeekView) -> impl IntoView {
     let link = |(y, wk): (i32, u32)| format!("/events?y={y}&w={wk}");
-    let is_admin = use_context::<UserInfo>().map(|u| u.is_admin).unwrap_or(false);
-    let refresh_msg = move || {
-        refresh.value().get().map(|r| match r {
-            Ok(r) => format!(
-                "Mail 3 ngày: {} mới, {} cập nhật, {} bỏ qua{}",
-                r.inserted,
-                r.updated,
-                r.skipped_older,
-                r.messages.first().map(|m| format!(" · {m}")).unwrap_or_default()
-            ),
-            Err(e) => err_text(&e),
-        })
-    };
     let body = ROWS
         .iter()
         .map(|&(row_label, row_class, slots)| {
@@ -220,25 +200,7 @@ fn WeekPage(w: WeekView, refresh: ServerAction<RefreshMail>) -> impl IntoView {
                 <A href=link(w.next_year) attr:class="btn" attr:aria-label="Năm sau">"▶"</A>
             </div>
             <A href="/events" attr:class="btn ghost">"HÔM NAY"</A>
-            {is_admin
-                .then(|| {
-                    view! {
-                        <ActionForm action=refresh>
-                            <button
-                                type="submit"
-                                class="btn ghost"
-                                title="Quét mail mới trong 3 ngày gần đây"
-                                disabled=move || refresh.pending().get()
-                            >
-                                {move || {
-                                    if refresh.pending().get() { "ĐANG QUÉT…" } else { "⟳ LÀM MỚI" }
-                                }}
-                            </button>
-                        </ActionForm>
-                    }
-                })}
         </div>
-        {move || refresh_msg().map(|m| view! { <p class="meta">{m}</p> })}
         <div class="table-wrap">
             <table class="week">
                 <thead>
@@ -369,71 +331,6 @@ fn EventView(e: EventDetail) -> impl IntoView {
                 e.updated_at,
             )}
         </p>
-    }
-}
-
-// ---------------------------------------------------------------- Quản trị
-
-#[component]
-pub fn AdminPage() -> impl IntoView {
-    view! {
-        <Protected admin=true>
-            <ScanPanel/>
-        </Protected>
-    }
-}
-
-#[component]
-fn ScanPanel() -> impl IntoView {
-    let scan = ServerAction::<ScanMail>::new();
-    view! {
-        <section class="panel">
-            <h2>"QUÉT MAIL"</h2>
-            <p class="hint">
-                "Lấy mail mới có tiêu đề [beo.np.vvk], đọc PDF WP.VVK và lưu vào cơ sở dữ liệu. "
-                "Để trống ngày để chỉ lấy mail mới từ lần quét trước."
-            </p>
-            <ActionForm action=scan attr:class="form row">
-                <label>
-                    "QUÉT LẠI TỪ NGÀY (TÙY CHỌN)"
-                    <input type="date" name="since"/>
-                </label>
-                <button type="submit" class="btn" disabled=move || scan.pending().get()>
-                    {move || if scan.pending().get() { "ĐANG QUÉT…" } else { "QUÉT NGAY" }}
-                </button>
-            </ActionForm>
-            {move || {
-                scan.value()
-                    .get()
-                    .map(|r| match r {
-                        Ok(rep) => {
-                            view! {
-                                <div class="report">
-                                    <p>
-                                        {format!(
-                                            "Mail tìm thấy: {} · PDF đã đọc: {} · Thêm mới: {} · Ghi đè: {} · Bỏ qua (phiếu cũ hơn): {}",
-                                            rep.mails_found,
-                                            rep.pdfs_read,
-                                            rep.inserted,
-                                            rep.updated,
-                                            rep.skipped_older,
-                                        )}
-                                    </p>
-                                    <ul>
-                                        {rep
-                                            .messages
-                                            .iter()
-                                            .map(|m| view! { <li>{m.clone()}</li> })
-                                            .collect_view()}
-                                    </ul>
-                                </div>
-                            }
-                                .into_any()
-                        }
-                        Err(e) => view! { <p class="error">{err_text(&e)}</p> }.into_any(),
-                    })
-            }}
-        </section>
     }
 }
 
@@ -647,25 +544,19 @@ fn StageDrawing(stage: Option<DimsDto>, catwalk: Option<DimsDto>) -> impl IntoVi
 #[component]
 pub fn BanquetPage() -> impl IntoView {
     let query = use_query_map();
-    let sync = ServerAction::<SyncBanquet>::new();
     let data = Resource::new(
         move || {
             let q = query.get();
-            (
-                q.get("y").and_then(|v| v.parse::<i32>().ok()),
-                q.get("w").and_then(|v| v.parse::<u32>().ok()),
-                // Đồng bộ xong thì nạp lại lịch.
-                sync.version().get(),
-            )
+            (q.get("y").and_then(|v| v.parse::<i32>().ok()), q.get("w").and_then(|v| v.parse::<u32>().ok()))
         },
-        |(y, w, _)| load_banquet_week(y, w),
+        |(y, w)| load_banquet_week(y, w),
     );
     view! {
         <Protected>
             <Transition fallback=|| view! { <p class="loading">"ĐANG TẢI LỊCH BANQUET…"</p> }>
                 {move || Suspend::new(async move {
                     match data.await {
-                        Ok(w) => view! { <BanquetWeek w sync/> }.into_any(),
+                        Ok(w) => view! { <BanquetWeek w/> }.into_any(),
                         Err(e) => view! { <p class="error">{err_text(&e)}</p> }.into_any(),
                     }
                 })}
@@ -675,15 +566,8 @@ pub fn BanquetPage() -> impl IntoView {
 }
 
 #[component]
-fn BanquetWeek(w: WeekView, sync: ServerAction<SyncBanquet>) -> impl IntoView {
+fn BanquetWeek(w: WeekView) -> impl IntoView {
     let link = |(y, wk): (i32, u32)| format!("/events/banquet?y={y}&w={wk}");
-    let is_admin = use_context::<UserInfo>().map(|u| u.is_admin).unwrap_or(false);
-    let sync_msg = move || {
-        sync.value().get().map(|r| match r {
-            Ok(m) => m,
-            Err(e) => err_text(&e),
-        })
-    };
     let body = ROWS
         .iter()
         .map(|&(row_label, row_class, slots)| {
@@ -765,25 +649,7 @@ fn BanquetWeek(w: WeekView, sync: ServerAction<SyncBanquet>) -> impl IntoView {
                 <A href=link(w.next_year) attr:class="btn" attr:aria-label="Năm sau">"▶"</A>
             </div>
             <A href="/events/banquet" attr:class="btn ghost">"HÔM NAY"</A>
-            {is_admin
-                .then(|| {
-                    view! {
-                        <ActionForm action=sync>
-                            <button
-                                type="submit"
-                                class="btn ghost"
-                                title="Đọc lại Google Sheet và lưu vào cơ sở dữ liệu"
-                                disabled=move || sync.pending().get()
-                            >
-                                {move || {
-                                    if sync.pending().get() { "ĐANG ĐỒNG BỘ…" } else { "⟳ ĐỒNG BỘ" }
-                                }}
-                            </button>
-                        </ActionForm>
-                    }
-                })}
         </div>
-        {move || sync_msg().map(|m| view! { <p class="meta">{m}</p> })}
         <div class="table-wrap">
             <table class="week">
                 <thead>

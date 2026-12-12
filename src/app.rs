@@ -8,7 +8,7 @@ use leptos_router::{
 use crate::api::apps::my_apps;
 use crate::api::auth::current_user;
 use crate::components::layout::{AppLayout, Frame};
-use crate::components::slow_hint::SlowHint;
+use crate::components::slow_hint::{SlowCount, SlowHint, SlowSpinner};
 use crate::pages::{
     annual::AnnualPage, change_password::ChangePasswordPage, dashboard::DashboardPage,
     equipment::EquipmentPage, equipment_detail::EquipmentDetailPage, history::HistoryPage, repairs::RepairsPage,
@@ -45,6 +45,7 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
     provide_context(AppState::new());
     provide_context(Toasts::new());
+    provide_context(SlowCount::new());
     // Người dùng hiện tại: tải một lần, mọi trang dùng chung qua context
     let user = Resource::new(|| (), |_| current_user());
     provide_context(UserContext(user));
@@ -64,6 +65,8 @@ pub fn App() -> impl IntoView {
                 <RoutingProgress is_routing max_time=std::time::Duration::from_millis(1500) />
             </div>
             {move || is_routing.get().then(|| view! { <SlowHint /> })}
+            // Vòng xoay duy nhất của cả ứng dụng (mọi SlowHint chỉ báo về bộ đếm)
+            <SlowSpinner />
             // Đường dẫn không khớp route nào (và không phải file tĩnh) -> trang 404 trong khung giao diện
             <Routes fallback=|| view! { <Frame><NotFoundPage /></Frame> }>
                 // Hai trang này không có sidebar/header
@@ -89,7 +92,14 @@ pub fn App() -> impl IntoView {
                 </ParentRoute>
                 // Phân hệ Event Visual dùng chung Router và xác thực, nhưng có bố cục riêng.
                 <Route path=path!("/events") view=crate::event_visual::app::HomePage/>
-                <Route path=path!("/events/admin") view=crate::event_visual::app::AdminPage/>
+                // Quét mail đã chuyển vào Cài đặt → Nguồn dữ liệu; giữ đường dẫn cũ để liên kết cũ vẫn dùng được
+                <Route path=path!("/events/admin") view=|| view! {
+                    <leptos_router::components::Redirect path="/settings?tab=sources" />
+                    <p class="p-6 text-sm text-slate-400">
+                        "Quét mail đã chuyển vào "
+                        <a class="text-cyan-300 underline" href="/settings?tab=sources">"Cài đặt → Nguồn dữ liệu"</a>"."
+                    </p>
+                } />
                 <Route path=path!("/events/banquet") view=crate::event_visual::app::BanquetPage/>
                 <Route path=path!("/events/:id/stage") view=crate::event_visual::app::StageScreen/>
                 <Route path=path!("/events/:id") view=crate::event_visual::app::EventPage/>
