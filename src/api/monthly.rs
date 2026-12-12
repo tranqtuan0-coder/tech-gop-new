@@ -138,13 +138,10 @@ pub(crate) fn push_search_group(qb: &mut sqlx::QueryBuilder<'_, sqlx::Postgres>,
 #[server]
 pub async fn current_month() -> Result<i32, ServerFnError> {
     use crate::api::auth::require_user;
-    use crate::server::db;
+    use chrono::Datelike;
 
     require_user().await?;
-    sqlx::query_scalar("SELECT EXTRACT(MONTH FROM (now() AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int4")
-        .fetch_one(db::pool())
-        .await
-        .map_err(db_error)
+    Ok(crate::server::auto_plan::today_vn().month() as i32)
 }
 
 /// Lưới lịch tháng tự tính: mỗi thiết bị đến kỳ (hoặc đã bảo trì) trong tháng một dòng, mỗi tuần một ô.

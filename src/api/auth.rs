@@ -102,20 +102,27 @@ async fn request_ip() -> String {
         .map(|info| info.0.ip());
     crate::server::auth::throttle::client_ip(&headers, peer)
 }
-/// Dùng ở đầu mọi server function cần đăng nhập (Phase 5b trở đi).
+/// Người dùng của yêu cầu hiện tại. Ưu tiên kết quả middleware đã tra sẵn (`RequestUser`, chỉ tồn tại trong yêu cầu này);
+/// chưa có thì tra database theo cookie. `None` = chưa đăng nhập hoặc phiên hết hạn.
+#[cfg(feature = "ssr")]
+pub async fn request_user() -> Result<Option<crate::server::auth::users::AuthUser>, ServerFnError> {
+    use crate::server::auth::session::{self, RequestUser};
+    use crate::server::db;
+
+    if let Ok(axum::Extension(RequestUser(user))) = leptos_axum::extract::<axum::Extension<RequestUser>>().await {
+        return Ok(Some(user));
+    }
+    let Some(token) = request_token().await? else {
+        return Ok(None);
+    };
+    session::lookup(db::pool(), &token).await.map_err(db_error)
+}
 /// Dùng ở đầu mọi server function cần đăng nhập.
 #[cfg(feature = "ssr")]
 pub async fn require_user() -> Result<crate::server::auth::users::AuthUser, ServerFnError> {
-    use crate::server::auth::session;
-    use crate::server::db;
-
-    let token = request_token()
+    let user = request_user()
         .await?
-        .ok_or_else(|| ServerFnError::new("Bạn chưa đăng nhập"))?;
-    let user = session::lookup(db::pool(), &token)
-        .await
-        .map_err(db_error)?
-        .ok_or_else(|| ServerFnError::new("Phiên đăng nhập đã hết hạn"))?;
+        .ok_or_else(|| ServerFnError::new("Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn"))?;
 
     // Tài khoản còn mật khẩu tạm chưa được dùng dữ liệu
     if user.must_change_password {
@@ -147,13 +154,7 @@ pub async fn require_admin() -> Result<crate::server::auth::users::AuthUser, Ser
 
 #[server(name = GetCurrentUser)]
 pub async fn current_user() -> Result<Option<CurrentUser>, ServerFnError> {
-    use crate::server::auth::session;
-    use crate::server::db;
-
-    let Some(token) = request_token().await? else {
-        return Ok(None);
-    };
-    let user = session::lookup(db::pool(), &token).await.map_err(db_error)?;
+    let user = request_user().await?;
     Ok(user.map(|u| CurrentUser {
         username: u.username,
         full_name: u.full_name,

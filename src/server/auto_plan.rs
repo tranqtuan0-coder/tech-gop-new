@@ -247,17 +247,18 @@ pub async fn load_devices(
     crate::api::monthly::push_search_group(&mut qb, search, group);
     qb.push(" ORDER BY e.code");
     type Row = (String, String, String, String, String, i32, Option<NaiveDate>);
-    let rows: Vec<Row> = qb.build_query_as::<Row>().fetch_all(pool).await?;
-
-    let dated: Vec<(String, NaiveDate)> = sqlx::query_as(
-        "SELECT upper(equipment_code), performed_on FROM maintenance_log_entries \
-         WHERE performed_on BETWEEN $1 AND $2 AND performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date \
-         GROUP BY 1, 2 ORDER BY 1, 2",
-    )
-    .bind(from)
-    .bind(to)
-    .fetch_all(pool)
-    .await?;
+    // Hai truy vấn độc lập: chạy ĐỒNG THỜI (hai kết nối của pool) để chỉ mất một vòng đi-về tới database thay vì hai.
+    let (rows, dated): (Vec<Row>, Vec<(String, NaiveDate)>) = tokio::try_join!(
+        qb.build_query_as::<Row>().fetch_all(pool),
+        sqlx::query_as(
+            "SELECT upper(equipment_code), performed_on FROM maintenance_log_entries \
+             WHERE performed_on BETWEEN $1 AND $2 AND performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date \
+             GROUP BY 1, 2 ORDER BY 1, 2",
+        )
+        .bind(from)
+        .bind(to)
+        .fetch_all(pool)
+    )?;
     let mut by_code: HashMap<String, Vec<NaiveDate>> = HashMap::new();
     for (code, d) in dated {
         by_code.entry(code).or_default().push(d);
@@ -301,11 +302,15 @@ pub async fn load_one(pool: &PgPool, code: &str, from: NaiveDate, to: NaiveDate)
     Ok(Some(Device { id, code, name, group_name, frequency_label, frequency_months, last, dates }))
 }
 
-/// Hôm nay theo giờ Việt Nam (do database tính).
-pub async fn today(pool: &PgPool) -> Result<NaiveDate, sqlx::Error> {
-    sqlx::query_scalar("SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date")
-        .fetch_one(pool)
-        .await
+/// Hôm nay theo giờ Việt Nam (UTC+7, không có giờ mùa hè). Tính ngay trên server ứng dụng, KHÔNG hỏi database:
+/// trước đây mỗi lần là một vòng đi-về tới database ở xa chỉ để biết ngày.
+pub async fn today(_pool: &PgPool) -> Result<NaiveDate, sqlx::Error> {
+    Ok(today_vn())
+}
+
+pub fn today_vn() -> NaiveDate {
+    let vn = chrono::FixedOffset::east_opt(7 * 3600).expect("UTC+7 hợp lệ");
+    chrono::Utc::now().with_timezone(&vn).date_naive()
 }
 
 /// Ngày đầu và cuối của năm.

@@ -2,7 +2,7 @@
 //! Dòng từ Google Sheet do đồng bộ ghi (`sheet_sync`); ba nguồn dùng chung dấu vân tay (ngày, ID, hình thức, nội dung)
 //! nên cùng một lần bảo trì nhập từ nhiều nguồn chỉ được lưu một lần.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 use chrono::NaiveDate;
 use sqlx::types::Uuid;
@@ -82,29 +82,10 @@ pub async fn list(pool: &PgPool, year: i32, f: &HistoryFilter, today: NaiveDate)
         return Ok(HistoryRows { year, today: today.to_string(), items: vec![], total: 0, page: 1, page_size: f.page_size, stats: HistoryStats::default() });
     };
 
-    let mut qb = QueryBuilder::<Postgres>::new(
-        "SELECT count(*), count(DISTINCT upper(l.equipment_code)), \
-                count(*) FILTER (WHERE l.origin = 'sheet'), count(*) FILTER (WHERE l.origin = 'file'), \
-                count(*) FILTER (WHERE l.origin = 'manual'), \
-                count(DISTINCT upper(l.equipment_code)) FILTER (WHERE e.id IS NULL)",
-    );
-    qb.push(FROM_SQL);
-    push_where(&mut qb, from, to, f);
-    let s: (i64, i64, i64, i64, i64, i64) = qb.build_query_as().fetch_one(pool).await?;
-    let stats = HistoryStats { entries: s.0, devices: s.1, sheet: s.2, file: s.3, manual: s.4, unknown_devices: s.5 };
-
     let page_size = f.page_size.clamp(10, 100);
-    let total_pages = ((stats.entries + page_size - 1) / page_size).max(1);
-    let page = f.page.clamp(1, total_pages);
 
-    let mut qb = QueryBuilder::<Postgres>::new(
-        "SELECT l.id::text, l.performed_on, l.equipment_code, e.name, l.sheet_name, g.name, l.sheet_group, \
-                l.form, l.content, l.performed_by, l.helper, l.note, l.origin, (e.id IS NOT NULL)",
-    );
-    qb.push(FROM_SQL);
-    push_where(&mut qb, from, to, f);
-    qb.push(" ORDER BY l.performed_on DESC, l.created_at DESC, l.id LIMIT ").push_bind(page_size);
-    qb.push(" OFFSET ").push_bind((page - 1) * page_size);
+    // Thống kê và trang dòng là hai truy vấn độc lập: chạy ĐỒNG THỜI (một vòng đi-về tới database thay vì nối tiếp).
+    // "Dòng gần nhất của thiết bị" được tính ngay trong truy vấn dòng (truy vấn con theo chỉ mục), không cần lượt thứ ba.
     type Row = (
         String,
         NaiveDate,
@@ -120,28 +101,52 @@ pub async fn list(pool: &PgPool, year: i32, f: &HistoryFilter, today: NaiveDate)
         Option<String>,
         String,
         bool,
+        Option<i32>,
+        bool,
     );
-    let rows: Vec<Row> = qb.build_query_as::<Row>().fetch_all(pool).await?;
+    let fetch_rows = |page: i64| {
+        let mut qb = QueryBuilder::<Postgres>::new(
+            "SELECT l.id::text, l.performed_on, l.equipment_code, e.name, l.sheet_name, g.name, l.sheet_group, \
+                    l.form, l.content, l.performed_by, l.helper, l.note, l.origin, (e.id IS NOT NULL), \
+                    e.frequency_months, \
+                    COALESCE((SELECT l2.id FROM maintenance_log_entries l2 \
+                               WHERE upper(l2.equipment_code) = upper(l.equipment_code) AND l2.performed_on <= ",
+        );
+        qb.push_bind(today);
+        qb.push(
+            " ORDER BY l2.performed_on DESC, l2.created_at DESC, l2.id LIMIT 1) = l.id, false)",
+        );
+        qb.push(FROM_SQL);
+        push_where(&mut qb, from, to, f);
+        qb.push(" ORDER BY l.performed_on DESC, l.created_at DESC, l.id LIMIT ").push_bind(page_size);
+        qb.push(" OFFSET ").push_bind((page - 1) * page_size);
+        async move { qb.build_query_as::<Row>().fetch_all(pool).await }
+    };
+    let mut stats_qb = QueryBuilder::<Postgres>::new(
+        "SELECT count(*), count(DISTINCT upper(l.equipment_code)), \
+                count(*) FILTER (WHERE l.origin = 'sheet'), count(*) FILTER (WHERE l.origin = 'file'), \
+                count(*) FILTER (WHERE l.origin = 'manual'), \
+                count(DISTINCT upper(l.equipment_code)) FILTER (WHERE e.id IS NULL)",
+    );
+    stats_qb.push(FROM_SQL);
+    push_where(&mut stats_qb, from, to, f);
+    let (s, mut rows) = tokio::try_join!(
+        async { stats_qb.build_query_as::<(i64, i64, i64, i64, i64, i64)>().fetch_one(pool).await },
+        fetch_rows(f.page.max(1)),
+    )?;
+    let stats = HistoryStats { entries: s.0, devices: s.1, sheet: s.2, file: s.3, manual: s.4, unknown_devices: s.5 };
 
-    // Dòng gần nhất (<= hôm nay) của từng thiết bị CÓ tần suất trong trang này: hiện "Kỳ kế tiếp" ở dòng đó
-    let codes: Vec<String> = rows.iter().map(|r| r.2.to_uppercase()).collect::<HashSet<_>>().into_iter().collect();
-    let latest: Vec<(String, i32)> = sqlx::query_as(
-        "SELECT DISTINCT ON (upper(l.equipment_code)) l.id::text, e.frequency_months \
-         FROM maintenance_log_entries l \
-         JOIN equipment e ON upper(e.code) = upper(l.equipment_code) AND e.deleted_at IS NULL AND e.frequency_months > 0 \
-         WHERE upper(l.equipment_code) = ANY($1) AND l.performed_on <= $2 \
-         ORDER BY upper(l.equipment_code), l.performed_on DESC, l.created_at DESC, l.id",
-    )
-    .bind(&codes)
-    .bind(today)
-    .fetch_all(pool)
-    .await?;
-    let latest: HashMap<String, i32> = latest.into_iter().collect();
+    let total_pages = ((stats.entries + page_size - 1) / page_size).max(1);
+    let page = f.page.clamp(1, total_pages);
+    if page != f.page.max(1) {
+        // Trang xin vượt quá số trang thật (hiếm): lấy lại đúng trang cuối
+        rows = fetch_rows(page).await?;
+    }
 
     let items = rows
         .into_iter()
-        .map(|(id, date, code, e_name, s_name, g_name, s_group, form, content, by, helper, note, origin, known)| {
-            let next = latest.get(&id).and_then(|months| plan::next_due(date, *months));
+        .map(|(id, date, code, e_name, s_name, g_name, s_group, form, content, by, helper, note, origin, known, freq, is_latest)| {
+            let next = if is_latest { freq.filter(|m| *m > 0).and_then(|months| plan::next_due(date, months)) } else { None };
             HistoryItem {
                 deletable: origin != ORIGIN_SHEET,
                 future: date > today,

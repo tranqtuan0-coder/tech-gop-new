@@ -302,6 +302,15 @@ Kế hoạch năm và Lịch tháng **không còn là dữ liệu nhập tay**. 
 - Đã XÓA: `list_executions`, `list_assignees`, `save_execution`, `bulk_update_execution`, `src/server/execution.rs`, `src/api/execution.rs`, các component `execution_*`, nhập CSV Kế hoạch năm/Lịch tuần (`server/import/{annual,weekly,writer,service}.rs`) và `tests/import_real_files.rs`. Giữ lại `server/import/{csv_util,report,text}.rs` (dùng chung).
 - Test: `tests/history_pg.rs` (PostgreSQL thật: thêm tay, trùng, ngày tương lai, ID lạ, nhập file + nhập lại, dấu vân tay chung với sheet, danh sách/lọc, xóa, nhật ký).
 
+## 9d. Hiệu năng: giảm số vòng đi-về tới database
+
+Database (Neon) ở xa server nên MỖI truy vấn nối tiếp cộng thêm độ trễ mạng; truy vấn trên bảng ~1.500 thiết bị / 18.000 dòng lịch sử chỉ mất vài chục mili giây, còn lại là chờ mạng. Quy tắc khi viết thêm trang/hàm server:
+- **Tra phiên đăng nhập một lần mỗi yêu cầu.** `require_login` (và `apps::guard` cho đường `/api/`) đặt `session::RequestUser` vào `request.extensions`; `api::auth::request_user()` dùng lại, chỉ khi chưa có mới tra database theo cookie. `require_user`/`current_user` (cả của Event Visual) đều đi qua `request_user`. Giá trị chỉ sống trong một yêu cầu, không có bộ nhớ đệm giữa các yêu cầu, nên đăng xuất/khóa tài khoản có hiệu lực ngay như trước.
+- **"Hôm nay" không hỏi database:** `auto_plan::today_vn()` (UTC+7). Trong SQL vẫn dùng `(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`.
+- **Truy vấn độc lập thì chạy đồng thời** bằng `tokio::try_join!` (pool tối đa 5 kết nối): `load_devices`, `dashboard_data`, `equipment_filter_options`, `server/history.rs::list` (thống kê ‖ trang dòng; "dòng gần nhất của thiết bị" tính ngay trong truy vấn dòng).
+- **Pool** (`server/db.rs`): không ping mỗi lần lấy kết nối nữa; chỉ ping khi kết nối đã rỗi từ `PING_IF_IDLE_SECS` (15 giây) trở lên. Kết nối rỗi quá `idle_timeout` (240 giây) vẫn bị đóng trước ngưỡng ~5 phút của Neon.
+- Đo thử bằng database giả lập độ trễ (RTT 50 ms) trên 1.500 thiết bị + 18.000 dòng lịch sử, thời gian dựng trang phía server (SSR): Tổng quan `/` 1,48 → 0,45 s; `/dashboard` 1,19 → 0,35 s; Kế hoạch năm 0,72 → 0,29 s; Lịch tháng 0,97 → 0,29 s; Lịch sử 1,20 → 0,20 s; Thiết bị 0,59 → 0,27 s. Đây là số đo trên máy thử với độ trễ MÔ PHỎNG, không phải số đo trên Render + Neon thật.
+
 ## 10. Chạy test
 
 Yêu cầu: Rust nightly (theo `rust-toolchain.toml`), target `wasm32-unknown-unknown`.

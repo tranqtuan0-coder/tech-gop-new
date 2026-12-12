@@ -293,23 +293,20 @@ pub async fn equipment_filter_options() -> Result<FilterOptions, ServerFnError> 
     require_user().await?;
     let pool = db::pool();
 
-    let groups: Vec<String> = sqlx::query_scalar("SELECT name FROM equipment_groups ORDER BY name")
-        .fetch_all(pool)
-        .await
-        .map_err(db_error)?;
-    let locations: Vec<String> = sqlx::query_scalar(
-        "SELECT DISTINCT location FROM equipment \
-         WHERE deleted_at IS NULL AND location IS NOT NULL ORDER BY location",
+    // Ba truy vấn độc lập: chạy đồng thời để chỉ chờ một vòng đi-về tới database
+    let (groups, locations, frequencies) = tokio::try_join!(
+        sqlx::query_scalar::<_, String>("SELECT name FROM equipment_groups ORDER BY name").fetch_all(pool),
+        sqlx::query_scalar::<_, String>(
+            "SELECT DISTINCT location FROM equipment \
+             WHERE deleted_at IS NULL AND location IS NOT NULL ORDER BY location",
+        )
+        .fetch_all(pool),
+        sqlx::query_scalar::<_, String>(
+            "SELECT frequency_label FROM equipment WHERE deleted_at IS NULL \
+             GROUP BY frequency_label ORDER BY min(frequency_months), frequency_label",
+        )
+        .fetch_all(pool),
     )
-    .fetch_all(pool)
-    .await
-    .map_err(db_error)?;
-    let frequencies: Vec<String> = sqlx::query_scalar(
-        "SELECT frequency_label FROM equipment WHERE deleted_at IS NULL \
-         GROUP BY frequency_label ORDER BY min(frequency_months), frequency_label",
-    )
-    .fetch_all(pool)
-    .await
     .map_err(db_error)?;
 
     Ok(FilterOptions { groups, locations, frequencies })

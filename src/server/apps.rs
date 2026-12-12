@@ -409,7 +409,7 @@ fn blocked(path: &str, key: &str, feature: Option<&FeatureDef>, why: Access) -> 
 
 /// Chặn trang và hàm server của app (hoặc tính năng) đang tắt hoặc vai trò không được dùng.
 /// Đặt bên trong lớp đăng nhập. Xét app trước, rồi mới xét tính năng.
-pub async fn guard(request: Request, next: Next) -> Response {
+pub async fn guard(mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_string();
     let Some(key) = apps::app_for_path(&path) else {
         return next.run(request).await;
@@ -434,15 +434,26 @@ pub async fn guard(request: Request, next: Next) -> Response {
         || !app_setting.open_to_all()
         || feature.zip(feature_setting).is_some_and(|(f, s)| !s.enabled || !s.open_from(f.min_role));
     let role = if needs_role {
-        match http::session_token(request.headers()) {
-            Some(token) => match session::lookup(pool, &token).await {
-                Ok(user) => user.map(|u| u.role.as_str().to_string()),
-                Err(e) => {
-                    eprintln!("Lỗi kiểm tra phiên đăng nhập: {e}");
-                    None
-                }
-            },
-            None => None,
+        if let Some(session::RequestUser(u)) = request.extensions().get::<session::RequestUser>() {
+            // Lớp đăng nhập đã tra phiên cho yêu cầu này rồi: dùng lại, khỏi tra thêm một vòng database
+            Some(u.role.as_str().to_string())
+        } else {
+            match http::session_token(request.headers()) {
+                Some(token) => match session::lookup(pool, &token).await {
+                    Ok(user) => {
+                        let role = user.as_ref().map(|u| u.role.as_str().to_string());
+                        if let Some(u) = user {
+                            request.extensions_mut().insert(session::RequestUser(u));
+                        }
+                        role
+                    }
+                    Err(e) => {
+                        eprintln!("Lỗi kiểm tra phiên đăng nhập: {e}");
+                        None
+                    }
+                },
+                None => None,
+            }
         }
     } else {
         None

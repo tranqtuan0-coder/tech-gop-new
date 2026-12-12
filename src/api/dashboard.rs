@@ -82,46 +82,53 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
     }
     let pool = db::pool();
 
-    // "Hôm nay" theo giờ Việt Nam, do database tính
-    let today: NaiveDate =
-        sqlx::query_scalar("SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date")
-            .fetch_one(pool)
-            .await
-            .map_err(db_error)?;
+    // "Hôm nay" theo giờ Việt Nam, tính trên server ứng dụng (không tốn một vòng đi-về database)
+    let today: NaiveDate = plan::today_vn();
     let month = month.unwrap_or(today.month() as i32);
+    let (year_from, year_to) =
+        plan::year_bounds(year).ok_or_else(|| ServerFnError::new("Năm không hợp lệ"))?;
+    let weeks = crate::server::weeks::weeks_in_month(year, month as u32);
+    let month_span = weeks.first().zip(weeks.last()).map(|(f, l)| (f.start, l.end));
 
-    let equipment_total: i64 = sqlx::query_scalar("SELECT count(*) FROM equipment WHERE deleted_at IS NULL")
-        .fetch_one(pool)
-        .await
-        .map_err(db_error)?;
-
-    let group_rows: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT g.name, count(*) \
-         FROM equipment e JOIN equipment_groups g ON g.id = e.group_id \
-         WHERE e.deleted_at IS NULL \
-         GROUP BY g.name ORDER BY count(*) DESC, g.name",
+    // Năm truy vấn độc lập: chạy ĐỒNG THỜI để cả trang chỉ chờ lượt chậm nhất, không cộng dồn từng lượt.
+    let (equipment_total, group_rows, year_devices, month_devices, recent_rows) = tokio::try_join!(
+        sqlx::query_scalar::<_, i64>("SELECT count(*) FROM equipment WHERE deleted_at IS NULL").fetch_one(pool),
+        sqlx::query_as::<_, (String, i64)>(
+            "SELECT g.name, count(*) \
+             FROM equipment e JOIN equipment_groups g ON g.id = e.group_id \
+             WHERE e.deleted_at IS NULL \
+             GROUP BY g.name ORDER BY count(*) DESC, g.name",
+        )
+        .fetch_all(pool),
+        plan::load_devices(pool, "", "", year_from, year_to),
+        async {
+            match month_span {
+                Some((from, to)) => plan::load_devices(pool, "", "", from, to).await,
+                None => Ok(Vec::new()),
+            }
+        },
+        // Sự kiện tài khoản (entity_type = 'user') là thông tin quản trị nên không hiện ở đây
+        sqlx::query_as::<_, (Option<String>, String, Option<String>)>(
+            "SELECT h.summary, \
+                    to_char(h.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI'), \
+                    u.full_name \
+             FROM maintenance_history h LEFT JOIN users u ON u.id = h.user_id \
+             WHERE h.entity_type <> 'user' \
+             ORDER BY h.created_at DESC LIMIT 6",
+        )
+        .fetch_all(pool),
     )
-    .fetch_all(pool)
-    .await
     .map_err(db_error)?;
 
     // Kế hoạch tự tính (tần suất + ngày bảo trì gần nhất trong Lịch sử bảo trì)
-    let (year_from, year_to) =
-        plan::year_bounds(year).ok_or_else(|| ServerFnError::new("Năm không hợp lệ"))?;
-    let devices = plan::load_devices(pool, "", "", year_from, year_to)
-        .await
-        .map_err(db_error)?;
-    let year_items = plan::compute(devices, &plan::month_ranges(year), today);
+    let year_items = plan::compute(year_devices, &plan::month_ranges(year), today);
     let year_plan = plan::stats(&year_items);
     let monthly_plan = plan::devices_per_cell(&year_items, 12);
 
     // Tháng đang chọn: các tuần có ngày trong tháng, mỗi tuần chỉ tính phần ngày thuộc tháng
-    let weeks = crate::server::weeks::weeks_in_month(year, month as u32);
-    let (month_plan, week_plan) = match (weeks.first(), weeks.last()) {
-        (Some(first), Some(last)) => {
-            let devices = plan::load_devices(pool, "", "", first.start, last.end)
-                .await
-                .map_err(db_error)?;
+    let (month_plan, week_plan) = match month_span {
+        Some(_) => {
+            let devices = month_devices;
             let items = plan::compute(devices, &plan::week_ranges(&weeks, year, month as u32), today);
             let counts = plan::devices_per_cell(&items, weeks.len());
             let bars = weeks
@@ -164,18 +171,6 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
         })
         .collect();
 
-    // Sự kiện tài khoản (entity_type = 'user') là thông tin quản trị nên không hiện ở đây
-    let recent_rows: Vec<(Option<String>, String, Option<String>)> = sqlx::query_as(
-        "SELECT h.summary, \
-                to_char(h.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI'), \
-                u.full_name \
-         FROM maintenance_history h LEFT JOIN users u ON u.id = h.user_id \
-         WHERE h.entity_type <> 'user' \
-         ORDER BY h.created_at DESC LIMIT 6",
-    )
-    .fetch_all(pool)
-    .await
-    .map_err(db_error)?;
     let recent = recent_rows
         .into_iter()
         .map(|(summary, when, who)| RecentItem { summary, when, who })

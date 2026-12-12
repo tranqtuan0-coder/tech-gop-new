@@ -15,7 +15,7 @@ fn is_public(path: &str) -> bool {
 }
 
 /// Chặn mọi trang nếu chưa đăng nhập. Tài khoản còn mật khẩu tạm chỉ được vào /change-password.
-pub async fn require_login(request: Request, next: Next) -> Response {
+pub async fn require_login(mut request: Request, next: Next) -> Response {
     let path = request.uri().path().to_string();
     if is_public(&path) {
         return next.run(request).await;
@@ -38,7 +38,10 @@ pub async fn require_login(request: Request, next: Next) -> Response {
         Some(u) if u.must_change_password && path != "/change-password" => {
             Redirect::to("/change-password").into_response()
         }
-        Some(_) => next.run(request).await,
+        Some(u) => {
+            request.extensions_mut().insert(session::RequestUser(u));
+            next.run(request).await
+        }
     }
 }
 
