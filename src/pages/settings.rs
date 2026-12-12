@@ -8,6 +8,7 @@ use crate::components::segmented::Segmented;
 use crate::components::settings_accounts::AccountsPanel;
 use crate::components::settings_apps::AppsPanel;
 use crate::components::settings_logs::{AuditPanel, ExportLogPanel, LoginLogPanel};
+use crate::components::settings_mail::MailScanPanel;
 use crate::components::settings_sheets::SheetSourcesPanel;
 use crate::state::UserContext;
 
@@ -18,6 +19,7 @@ static ADMIN_TABS: &[&str] = &[
     "Nhật ký tải dữ liệu",
     "Nhật ký đăng nhập",
     "Nguồn Google Sheet",
+    "Quét mail",
     "Ứng dụng",
 ];
 
@@ -87,7 +89,7 @@ fn MyAccount(user: CurrentUser) -> impl IntoView {
     }
 }
 
-/// Quản trị viên: bốn thẻ. Mỗi thẻ chỉ được dựng (và chỉ gọi server) khi đang chọn.
+/// Quản trị viên: tám thẻ. Mỗi thẻ chỉ được dựng (và chỉ gọi server) khi đang chọn.
 #[component]
 fn AdminSettings(user: CurrentUser) -> impl IntoView {
     let tab = RwSignal::new(1usize);
@@ -103,7 +105,8 @@ fn AdminSettings(user: CurrentUser) -> impl IntoView {
             2 => view! { <AuditPanel /> }.into_any(),
             3 => view! { <ExportLogPanel /> }.into_any(),
             5 => view! { <SheetSourcesPanel /> }.into_any(),
-            6 => view! { <AppsPanel /> }.into_any(),
+            6 => view! { <MailScanPanel /> }.into_any(),
+            7 => view! { <AppsPanel /> }.into_any(),
             _ => view! { <LoginLogPanel /> }.into_any(),
         }}
     }

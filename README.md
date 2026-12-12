@@ -93,7 +93,7 @@ Mẹo tìm nhanh: trong VS Code bấm **Ctrl+P** gõ tên file để mở; trong
 ### Giao diện hiện tại
 
 - **Một thanh tiêu đề chung** (nền tối) ở mọi trang sau khi đăng nhập: logo, tên app, giờ (chỉ hiện trên màn hình rộng), tên người dùng (bấm vào để mở Cài đặt), Đăng xuất. **Không còn hiển thị "Kỳ" và ô chọn năm ở thanh này**: năm mặc định là năm hiện tại; trang nào cần đổi năm có ô chọn "Năm" riêng (xem mục 8). Code: `src/components/app_header.rs`.
-- **Menu chính**: TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ (chỉ quản trị viên). **Menu con** hiện dưới menu chính khi ở BẢO TRÌ (Tổng quan, Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử, Sửa chữa, Nhập / Xuất) và QUẢN TRỊ (Quét mail, Tài khoản & nhật ký). Chữ và thứ tự menu: `src/components/nav.rs`. **Trên điện thoại** (màn hình hẹp hơn 768 px) hai hàng menu này ẩn đi và thay bằng một thanh nằm ngang ở dòng cuối màn hình (mục 8).
+- **Menu chính**: TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ (chỉ quản trị viên). **Menu con** hiện dưới menu chính khi ở BẢO TRÌ (Tổng quan, Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử, Sửa chữa, Nhập / Xuất) (QUẢN TRỊ **không có** menu con: bấm vào là mở Cài đặt, nơi Người dùng, các Nhật ký, Nguồn Google Sheet, **Quét mail** và Ứng dụng là các tab trong một thanh tab). Chữ và thứ tự menu: `src/components/nav.rs`. **Trên điện thoại** (màn hình hẹp hơn 768 px) hai hàng menu này ẩn đi và thay bằng một thanh nằm ngang ở dòng cuối màn hình (mục 8).
 - **Trang chủ** `/` nền tối. **Bảo trì, Lịch, Banquet, Quản trị** nền **trắng ấm** `#faf7f2`.
 - Màu phần Bảo trì: bảng `.theme-warm` trong `style/tailwind.css`. Màu phần Sự kiện: biến `--bg`, `--text`… trong `public/event-visual.css` (khối "giao diện sáng").
 - Trang Đăng nhập / Đổi mật khẩu giữ nền tối, không có thanh tiêu đề.
@@ -163,7 +163,7 @@ Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã
 | Tiêu đề / mô tả / dòng đáy 6 ô | `src/home/config.rs` (37–42) | vd `"PHỄU BẢO TRÌ NĂM"`, `"Số thiết bị và tỉ trọng từng nhóm"`, `"SẮP CÓ: TASK-091"` | sửa chữ trong ngoặc kép | Từng ô (đổi dòng đáy thì test có thể báo) |
 | Chữ "SẮP CÓ" giữa ô | `src/home/widgets.rs` (85) | `"SẮP CÓ"` | `"ĐANG XÂY DỰNG"` | 6 ô |
 | Mục menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) | `src/components/nav.rs` (10–14) | `label: "BẢO TRÌ"` | `label: "BẢO DƯỠNG"` (không đổi `href`) | Hàng menu chính ở mọi trang |
-| Mục menu con (BẢO TRÌ: Tổng quan, Thiết bị…; QUẢN TRỊ: Quét mail…) | `src/components/nav.rs` (28) | `label: "Lịch sử"` | `label: "Thực hiện"` (không đổi `href`) | Hàng menu con |
+| Mục menu con (BẢO TRÌ: Tổng quan, Thiết bị…) | `src/components/nav.rs` (28) | `label: "Lịch sử"` | `label: "Thực hiện"` (không đổi `href`) | Hàng menu con |
 | Tiêu đề tab trình duyệt | `src/app.rs` (52) | `<Title text="Quản lý bảo trì thiết bị"/>` | `<Title text="Kỹ thuật — Vận hành"/>` | Tên trên tab trình duyệt, mọi trang |
 | Tiêu đề lớn các trang Bảo trì | xem mục **5. Đổi chữ ở các trang khác** bên dưới | `title="Tổng quan"`… | | Từng trang |
 
@@ -282,7 +282,7 @@ Ví dụ đổi màu nền trang chủ: `bg-[#0a0f1c]` → `bg-[#0b1530]`.
 
 | Menu | Sửa ở |
 |---|---|
-| Chữ và đường dẫn: menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) và menu con (BẢO TRÌ, QUẢN TRỊ) | `src/components/nav.rs`: `SECTIONS` (dòng 9–15), `MAINTENANCE_SUB` (dòng 23–30), `ADMIN_SUB` (dòng 33–36) |
+| Chữ và đường dẫn: menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) và menu con (BẢO TRÌ) | `src/components/nav.rs`: `SECTIONS` (dòng 9–15), `MAINTENANCE_SUB` (dòng 23–30) |
 | Giao diện menu (màu, cỡ chữ, khối xiên) và thanh tiêu đề | `src/components/app_header.rs`: `MainMenu` (khoảng dòng 136), `SubMenu` (khoảng dòng 172), `TopRow` (khoảng dòng 38) |
 
 Cả hai hàng menu và thanh tiêu đề dùng chung cho **mọi trang** (trang chủ, Bảo trì, Lịch, Banquet, Quản trị).
@@ -355,7 +355,8 @@ Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.
 |---|---|---|
 | Thanh ứng dụng dưới cùng + danh sách chọn ứng dụng | `src/components/app_header.rs`, hàm `BottomNav` | Chỉ hiện dưới 768 px (`md:hidden`) |
 | Tên, chữ, biểu tượng và thứ tự các ứng dụng | `src/components/nav.rs`, mảng `SECTIONS` (`label`, `icon`) | Không đổi `href` |
-| Các mục con (hàng tab bên phải nút) | `src/components/nav.rs`, `MAINTENANCE_SUB`, `ADMIN_SUB` | Chữ `label` sửa tự do |
+| Các mục con (hàng tab bên phải nút) | `src/components/nav.rs`, `MAINTENANCE_SUB` | Chữ `label` sửa tự do. QUẢN TRỊ không có mục con |
+| Tab của Cài đặt / QUẢN TRỊ (Tài khoản của tôi, Người dùng, các Nhật ký, Nguồn Google Sheet, Quét mail, Ứng dụng) | `src/pages/settings.rs`: mảng `ADMIN_TABS` và khối `match tab.get()` | Thêm tab: thêm chữ vào `ADMIN_TABS` và một nhánh `match` cùng số thứ tự. Panel Quét mail: `src/components/settings_mail.rs` |
 | Biểu tượng | `src/components/icons.rs`, `IconKind` | Thêm biểu tượng mới: thêm một dòng vào `IconKind` và đường vẽ tương ứng |
 | Thanh tiêu đề mỏng (logo, giờ, tên, Đăng xuất) | `src/components/app_header.rs`, hàm `TopRow` | |
 | Menu ngang trên máy tính | `MainMenu`, `SubMenu` (cùng file) | Ẩn trên điện thoại (`hidden … md:flex`) |
@@ -452,6 +453,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-12 | — | QUẢN TRỊ, /settings | QUẢN TRỊ không còn hàng menu con (Quét mail, Tài khoản & nhật ký); "Quét mail" thành một tab trong Cài đặt (giữa Nguồn Google Sheet và Ứng dụng); bấm QUẢN TRỊ mở thẳng /settings. Trang cũ /events/admin vẫn mở được | `src/pages/settings.rs`, `src/components/{settings_mail,nav}.rs` | Đăng nhập ADMIN → QUẢN TRỊ: chỉ còn thanh tab Cài đặt, có tab Quét mail |
 | 2026-12-12 | — | mọi trang, nhất là điện thoại | Trang chủ `/` lại là Tổng quan, hub ứng dụng ở `/apps`; điện thoại có thanh ngang ở dòng cuối với nút dropdown chọn ứng dụng + mục con vuốt ngang; bỏ "Kỳ" và ô chọn năm khỏi thanh trên (mặc định năm hiện tại, ô "Năm" riêng ở từng trang cần năm); tiêu đề trang gọn; trang Thiết bị dạng thẻ; vòng tròn tải góc phải dưới; thanh tab Cài đặt kéo ngang; nhãn "Mã tài sản" | `src/components/{app_header,nav,icons,year_select,segmented,page,layout,equipment_table,equipment_form,slow_hint}.rs`, `src/pages/equipment_detail.rs`, `src/state.rs`, `src/app.rs`, `style/tailwind.css` | Chrome F12 → chế độ điện thoại (390 px): thanh dưới có nút ứng dụng, không tràn ngang; máy tính: không thấy thanh dưới |
 | 2026-12-11 | TASK-104 | /settings, tab "Nguồn Google Sheet" (chỉ ADMIN) | Màn hình quản lý 3 loại nguồn Google Sheet: hiện email Service Account để chia sẻ sheet, thêm/sửa (dán ID hoặc link), bật/tắt, xoá, nút "Kiểm tra kết nối" (cả khi chưa lưu) kèm tiêu đề cột và dòng mẫu. Báo riêng khi Google Sheets API chưa bật và khi file là .xlsx; kiểm tra chỉ đọc thử vài dòng đầu thay vì cả vùng | `src/components/settings_sheets.rs`, `src/pages/settings.rs`, `src/server/sheets.rs`, `src/api/sheet_sources.rs` | Vào Cài đặt → Nguồn Google Sheet, thêm 3 nguồn, chia sẻ sheet cho email hiện ở đầu tab rồi bấm Kiểm tra kết nối |
 | 2026-12-10 | TASK-103 | (nền, chưa có giao diện) | Bảng `sheet_sources` (migration 0009) lưu 3 loại nguồn Google Sheet cho dữ liệu bảo trì; code đọc Google tách ra `server/sheets.rs` (BANQUET dùng lại, hành vi giữ nguyên); 7 hàm ADMIN thêm/sửa/bật-tắt/xoá/kiểm tra kết nối (trả tiêu đề cột + 3 dòng mẫu); lời báo lỗi dễ hiểu; file SQL cho Neon. Chưa ghi dữ liệu bảo trì nào | `migrations/0009_sheet_sources.sql`, `src/server/{sheets,sheet_sources}.rs`, `src/api/sheet_sources.rs`, `src/event_visual/server/banquet.rs`, `docs/sql/sheet_sources.sql` | Chạy từng khối trong `docs/sql/sheet_sources.sql` trên Neon (khối 1 xem danh sách); "⟳ ĐỒNG BỘ" ở /events/banquet vẫn chạy như cũ |

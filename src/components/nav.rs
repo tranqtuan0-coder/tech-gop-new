@@ -17,8 +17,8 @@ pub const SECTIONS: [Section; 5] = [
     Section { label: "BẢO TRÌ", href: "/dashboard", admin_only: false, app: Some("maintenance"), icon: IconKind::Equipment },
     Section { label: "LỊCH", href: "/events", admin_only: false, app: Some("events"), icon: IconKind::CalendarMonth },
     Section { label: "BANQUET", href: "/events/banquet", admin_only: false, app: Some("banquet"), icon: IconKind::Banquet },
-    // Gồm cả Cài đặt (phần lõi, luôn có) nên không gắn với app nào; mục "Quét mail" bên trong tự lọc theo app.
-    Section { label: "QUẢN TRỊ", href: "/events/admin", admin_only: true, app: None, icon: IconKind::Settings },
+    // Quản trị = Cài đặt (phần lõi, luôn có): người dùng, nhật ký, nguồn Google Sheet, quét mail, ứng dụng đều là các tab trong /settings.
+    Section { label: "QUẢN TRỊ", href: "/settings", admin_only: true, app: None, icon: IconKind::Settings },
 ];
 
 pub struct SubItem {
@@ -35,12 +35,6 @@ pub const MAINTENANCE_SUB: [SubItem; 7] = [
     SubItem { label: "Lịch sử", href: "/maintenance/history" },
     SubItem { label: "Sửa chữa", href: "/maintenance/repairs" },
     SubItem { label: "Nhập / Xuất", href: "/import-export" },
-];
-
-/// Sub menu shown under QUẢN TRỊ (admins only).
-pub const ADMIN_SUB: [SubItem; 2] = [
-    SubItem { label: "Quét mail", href: "/events/admin" },
-    SubItem { label: "Tài khoản & nhật ký", href: "/settings" },
 ];
 
 /// Index into `SECTIONS` of the area a path belongs to (None for /login etc.).
@@ -72,7 +66,6 @@ pub fn active_section(path: &str) -> Option<usize> {
 pub fn sub_items(section: Option<usize>) -> &'static [SubItem] {
     match section {
         Some(1) => &MAINTENANCE_SUB,
-        Some(4) => &ADMIN_SUB,
         _ => &[],
     }
 }
@@ -126,8 +119,9 @@ mod tests {
     #[test]
     fn sub_menus() {
         assert_eq!(sub_items(Some(1)).len(), 7);
-        assert_eq!(sub_items(Some(4)).len(), 2);
-        for i in [Some(0), Some(2), Some(3), None] {
+        // QUẢN TRỊ không còn hàng menu con: Quét mail, người dùng, nhật ký... là các tab trong /settings
+        assert_eq!(SECTIONS[4].href, "/settings");
+        for i in [Some(0), Some(2), Some(3), Some(4), None] {
             assert!(sub_items(i).is_empty());
         }
         assert!(SECTIONS[4].admin_only);
