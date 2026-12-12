@@ -13,7 +13,6 @@ const GROUP_TITLE: &str = "mb-1 text-sm font-semibold uppercase tracking-wide te
 pub fn DataSourcesPanel() -> impl IntoView {
     view! {
         <section class="mb-8">
-            <h2 class=GROUP_TITLE>"Google Sheet"</h2>
             <p class="mb-4 text-xs text-slate-400">
                 "Các sheet cấp dữ liệu cho Bảo trì và lịch Banquet. Mọi nút đồng bộ nằm ở đây, các trang Lịch và Banquet chỉ để xem."
             </p>
