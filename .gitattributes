@@ -1,0 +1,2 @@
+# File migration phải luôn dùng LF: sqlx so checksum theo từng byte, CRLF (Windows) làm lệch checksum
+migrations/*.sql text eol=lf
