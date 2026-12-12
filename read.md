@@ -184,6 +184,35 @@ Giới hạn đã biết: menu **chỉ ẩn theo app**, chưa ẩn theo tính n�
 
 Tắt app A **không chạm** app B ở lớp chặn. Nhưng nếu một trang của A có gọi hàm server của B thì tắt B sẽ làm phần đó của trang A lỗi. Chưa rà soát đầy đủ điểm này [Chưa xác minh].
 
+### 7.1 Khung giao diện, thanh ứng dụng điện thoại, ô chọn năm
+
+Hướng dẫn tự sửa chữ/màu/kích thước cho người không chuyên nằm ở `README.md`, mục "Cách đổi giao diện" → 8. Phần dưới đây ghi **logic**.
+
+| Phần | Việc làm | Ghi chú kỹ thuật |
+|---|---|---|
+| `src/app.rs` | Bảng route. `/` và `/overview` → `home::HomePage` (Tổng quan); `/apps` → `pages::hub::HubPage`. Meta viewport có `viewport-fit=cover` | `viewport-fit=cover` để `env(safe-area-inset-bottom)` chừa chỗ cho thanh cử chỉ của điện thoại |
+| `src/components/app_header.rs` | `TopRow` (thanh trên mỏng), `MainMenu` + `SubMenu` (máy tính, `hidden … md:flex`), `BottomNav` (điện thoại, `md:hidden`) | `BottomNav` cố định ở đáy (`fixed inset-x-0 bottom-0`); nút trái bật/tắt `open`, danh sách `absolute bottom-full`; lớp phủ trong suốt `fixed inset-0` đóng danh sách khi bấm ra ngoài; một `Effect` theo `path` đóng danh sách sau khi chuyển trang. Dải tab bên phải là `sub_items(current)` trong `overflow-x-auto` |
+| `src/components/nav.rs` | `SECTIONS`, `MAINTENANCE_SUB`, `ADMIN_SUB`, `active_section(path)` | Dùng chung cho thanh máy tính và thanh điện thoại. Mục QUẢN TRỊ chỉ hiện cho ADMIN; mục có `app: Some(khóa)` ẩn theo `app_visible` |
+| `src/state.rs` | `YEARS`, `year_at_vn`, `clamp_year`, `current_year()`, `AppState.year` | Năm mặc định = năm hiện tại giờ Việt Nam (UTC+7). `year_at_vn` là hàm thuần, server và trình duyệt cùng dùng để năm lúc hydrate khớp bản render ở server. `clamp_year` ép về khoảng `YEARS` |
+| `src/components/year_select.rs` | `YearSelect`: ô chọn năm gắn với `AppState.year` | Thay cho ô năm trên thanh trên. Đặt trong `PageHeader` của Kế hoạch năm, Lịch sử, Dashboard và đầu Tổng quan `/` |
+| `src/components/segmented.rs` | Thanh tab dạng viên thuốc (Cài đặt) | `overflow-x-auto` + `touch-pan-x` + `overscroll-x-contain`; nút `shrink-0 whitespace-nowrap` nên không xuống dòng mà kéo ngang. Phương án xuống dòng (nhánh `fix-segmented-wrap`) đã bỏ |
+| `src/components/layout.rs` | `Frame`: điện thoại tràn hết bề ngang, không viền; từ `sm` bo tròn | |
+| `src/components/page.rs` | `PageHeader`: điện thoại chữ nhỏ, ẩn mô tả | `breadcrumb.rs` ẩn dưới `sm` |
+| `src/components/equipment_table.rs` | Dưới `md`: danh sách thẻ; từ `md`: bảng | Cột `model_code` có nhãn "Mã tài sản" (xem 7.2) |
+| `src/components/slow_hint.rs` | Sau `after_ms` (mặc định 2000) hiện `.slow-spinner` | CSS trong `style/tailwind.css`; điện thoại nâng lên trên thanh dưới (`3.5rem`) |
+| `style/tailwind.css` | `body:has(.bottom-nav)` thêm `padding-bottom` dưới 768 px; `.slow-spinner` | Số `3.5rem` phải khớp độ cao thanh dưới (`h-14` trong `BottomNav`) |
+
+Quy ước màn hình: Tailwind `sm` = 640 px, `md` = 768 px. "Điện thoại" trong mã là dưới 768 px. Ba chỗ cùng dùng mốc 768 px phải đổi cùng nhau: `md:` ở `BottomNav`/`MainMenu`/`SubMenu`, và hai `@media` trong `style/tailwind.css`.
+
+Điểm cần biết:
+- Guard chặn trang của app tắt bằng 303 về `/apps?app=<khóa>&why=<lý do>` (thêm `&feature=<khóa>` khi bị chặn ở mức tính năng). Trước đây đích là `/`.
+- `current_month` không còn được thanh trên dùng.
+- Thêm một trang cần đổi năm: đặt `<YearSelect />` vào `PageHeader` của trang đó.
+
+### 7.2 Nhãn "Mã tài sản"
+
+Giá trị cột `model_code` (hiển thị ở bảng, thẻ điện thoại, form, trang chi tiết) là **mã tài sản do kế toán quyết định** (theo xác nhận của người dùng). Giao diện gắn nhãn "Mã tài sản". Tên cột database `model_code` và tiêu đề "MÃ THIẾT BỊ" trong file CSV xuất/nhập **không đổi**, để nhập lại file đã xuất vẫn ánh xạ đúng. Với đồng bộ Google Sheet: cột `MODEL` (cột G) vào `model_code`, cột `MÃ THIẾT BỊ` (cột D) vào `device_code`; nhập CSV kế hoạch năm thì cột `MÃ THIẾT BỊ` vào `model_code`. Hai nguồn này khác nhau, nên cùng một cột `model_code` có thể mang ý nghĩa khác tùy nguồn [Chưa xác minh: dữ liệu thật của người dùng]. `device_code` chưa hiển thị ở đâu.
+
 ---
 
 ## 8. Cách thêm mới
@@ -278,10 +307,13 @@ Cập nhật theo lần chạy gần nhất; xem lịch sử commit để biết
 
 **Đã chạy và đạt** (môi trường thử của người viết, PostgreSQL 16, không phải Neon):
 - Test thuần và test tích hợp (mục 10), gồm một máy chủ axum thật + `reqwest` kiểm tra: tắt app, đổi vai trò app, tắt/bật tính năng, đổi vai trò tính năng, vai trò thấp hơn `min_role` bị bỏ, tắt app thắng tính năng, nhật ký đúng số dòng, khởi động lại không ghi đè.
-- Biên dịch wasm/hydrate của giao diện hub.
+- Biên dịch wasm/hydrate của giao diện hub, thanh ứng dụng điện thoại, `YearSelect`.
+- Chụp ảnh bằng Chromium giả lập 320/360/390/430 px và 1280 px trên server thật (dữ liệu thử): không tràn ngang, thanh dưới nằm đáy và ẩn trên máy tính, không còn chữ "Kỳ", thanh tab Cài đặt đổi được `scrollLeft`.
 
 **Chưa kiểm chứng:**
-- Chưa mở giao diện trong trình duyệt thật (bố cục tab Ứng dụng, thông báo trên hub, menu ẩn/hiện).
+- Chưa bấm thử trong trình duyệt có wasm: danh sách chọn ứng dụng ở thanh dưới (mở/đóng, đóng khi chuyển trang), vuốt cảm ứng thật trên điện thoại. Bản thử không hydrate nên chỉ xem được phần render ở server.
+- Chưa xem bố cục với dữ liệu thật (ảnh chụp dùng dữ liệu thử, các thẻ đang trống).
+- Chưa mở giao diện trong trình duyệt thật cho bố cục tab Ứng dụng, thông báo trên hub.
 - Chưa đọc Google Sheet thật (test dùng dữ liệu mẫu).
 - Chưa chạy migration 0010, 0011, 0012 trên Neon thật.
 - Chưa chạy nhiều bản server song song (cache 10 giây).

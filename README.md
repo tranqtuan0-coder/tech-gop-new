@@ -92,8 +92,8 @@ Mẹo tìm nhanh: trong VS Code bấm **Ctrl+P** gõ tên file để mở; trong
 
 ### Giao diện hiện tại
 
-- **Một thanh tiêu đề chung** (nền tối) ở mọi trang sau khi đăng nhập: logo, tên app, kỳ/giờ/năm, tên người dùng (bấm vào để mở Cài đặt), Đăng xuất. Code: `src/components/app_header.rs`.
-- **Menu chính**: TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ (chỉ quản trị viên). **Menu con** hiện dưới menu chính khi ở BẢO TRÌ (Tổng quan, Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử, Nhập / Xuất) và QUẢN TRỊ (Quét mail, Tài khoản & nhật ký). Chữ và thứ tự menu: `src/components/nav.rs`.
+- **Một thanh tiêu đề chung** (nền tối) ở mọi trang sau khi đăng nhập: logo, tên app, giờ (chỉ hiện trên màn hình rộng), tên người dùng (bấm vào để mở Cài đặt), Đăng xuất. **Không còn hiển thị "Kỳ" và ô chọn năm ở thanh này**: năm mặc định là năm hiện tại; trang nào cần đổi năm có ô chọn "Năm" riêng (xem mục 8). Code: `src/components/app_header.rs`.
+- **Menu chính**: TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ (chỉ quản trị viên). **Menu con** hiện dưới menu chính khi ở BẢO TRÌ (Tổng quan, Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử, Sửa chữa, Nhập / Xuất) và QUẢN TRỊ (Quét mail, Tài khoản & nhật ký). Chữ và thứ tự menu: `src/components/nav.rs`. **Trên điện thoại** (màn hình hẹp hơn 768 px) hai hàng menu này ẩn đi và thay bằng một thanh nằm ngang ở dòng cuối màn hình (mục 8).
 - **Trang chủ** `/` nền tối. **Bảo trì, Lịch, Banquet, Quản trị** nền **trắng ấm** `#faf7f2`.
 - Màu phần Bảo trì: bảng `.theme-warm` trong `style/tailwind.css`. Màu phần Sự kiện: biến `--bg`, `--text`… trong `public/event-visual.css` (khối "giao diện sáng").
 - Trang Đăng nhập / Đổi mật khẩu giữ nền tối, không có thanh tiêu đề.
@@ -337,6 +337,49 @@ Nhắn bot trong nhóm Code Together khi muốn:
 
 Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.0.0.1:3000/maintenance/monthly`), tên khối (vd "thẻ số thứ 2", "ô (c)"), muốn thành thế nào, và tài khoản đang đăng nhập là ADMIN/EDITOR/VIEWER.
 
+### 8. Giao diện điện thoại, thanh ứng dụng dưới cùng, ô chọn năm
+
+**Mốc điện thoại / máy tính.** Tailwind dùng tiền tố để chia cỡ màn hình: không tiền tố = áp dụng mọi cỡ; `sm:` = từ 640 px trở lên; `md:` = từ 768 px trở lên; `lg:` = từ 1024 px trở lên. Trong code "điện thoại" nghĩa là **dưới 768 px**. Ví dụ `hidden md:flex` = ẩn trên điện thoại, hiện từ 768 px trở lên.
+
+**Cách dùng trên điện thoại:**
+1. Trang chủ `/` là Tổng quan (các thẻ số). Danh sách ứng dụng đầy đủ ở `/apps`.
+2. Dòng cuối màn hình là một thanh nằm ngang. **Nút bên trái** ghi tên ứng dụng đang mở (kèm mũi tên): bấm vào để mở danh sách ứng dụng, chọn một ứng dụng để chuyển; bấm ra ngoài hoặc chọn xong thì danh sách đóng. Cuối danh sách có "Tất cả ứng dụng" (đi tới `/apps`).
+3. **Bên phải nút** là các mục con của ứng dụng đang mở (ví dụ Bảo trì: Tổng quan, Thiết bị, Kế hoạch năm…). Vuốt ngang để xem hết.
+4. Ứng dụng bị tắt hoặc người dùng không đủ quyền thì không hiện trong danh sách. Quy tắc bật/tắt và riêng quản trị viên: xem `read.md` (mục 1 và 3).
+5. Trang Thiết bị trên điện thoại hiện dạng **danh sách thẻ** (mỗi thiết bị một thẻ) thay cho bảng.
+6. Khi trang tải chậm (hơn 2 giây) có **vòng tròn xoay ở góc phải dưới**.
+
+**Mỗi phần nằm ở đâu:**
+
+| Chức năng | File / tên trong code | Ghi chú |
+|---|---|---|
+| Thanh ứng dụng dưới cùng + danh sách chọn ứng dụng | `src/components/app_header.rs`, hàm `BottomNav` | Chỉ hiện dưới 768 px (`md:hidden`) |
+| Tên, chữ, biểu tượng và thứ tự các ứng dụng | `src/components/nav.rs`, mảng `SECTIONS` (`label`, `icon`) | Không đổi `href` |
+| Các mục con (hàng tab bên phải nút) | `src/components/nav.rs`, `MAINTENANCE_SUB`, `ADMIN_SUB` | Chữ `label` sửa tự do |
+| Biểu tượng | `src/components/icons.rs`, `IconKind` | Thêm biểu tượng mới: thêm một dòng vào `IconKind` và đường vẽ tương ứng |
+| Thanh tiêu đề mỏng (logo, giờ, tên, Đăng xuất) | `src/components/app_header.rs`, hàm `TopRow` | |
+| Menu ngang trên máy tính | `MainMenu`, `SubMenu` (cùng file) | Ẩn trên điện thoại (`hidden … md:flex`) |
+| Khung trang (lề, bo góc) | `src/components/layout.rs`, `Frame` | Điện thoại: tràn hết bề ngang, không viền; từ 640 px: khung bo tròn |
+| Tiêu đề trang gọn | `src/components/page.rs`, `PageHeader` | Điện thoại: chữ nhỏ hơn, ẩn dòng mô tả |
+| Ô chọn **Năm** của từng trang | `src/components/year_select.rs`, `YearSelect` | Đặt ở đầu Tổng quan `/`, Tổng quan bảo trì, Kế hoạch năm, Lịch sử |
+| Danh sách năm và năm mặc định | `src/state.rs`: `YEARS`, `current_year()` | Mặc định = năm hiện tại theo giờ Việt Nam |
+| Thanh tab Cài đặt, kéo ngang được | `src/components/segmented.rs`, `Segmented` | Quá bề ngang màn hình thì vuốt ngang |
+| Bảng thiết bị ↔ thẻ trên điện thoại | `src/components/equipment_table.rs` | |
+| Vòng tròn tải chậm | `src/components/slow_hint.rs` + khối `.slow-spinner` trong `style/tailwind.css` | Mặc định hiện sau 2000 ms (`after_ms`) |
+
+**Cách đổi giao diện (ví dụ):**
+- **Đổi chữ hoặc thứ tự ứng dụng trong thanh dưới:** sửa `label` trong `SECTIONS` ở `nav.rs`. Thanh trên máy tính dùng chung mảng này nên đổi một chỗ là đổi cả hai.
+- **Đổi biểu tượng của một ứng dụng:** trong `SECTIONS`, đổi `icon: IconKind::…` sang biểu tượng khác đã có trong `icons.rs`.
+- **Thêm năm vào ô chọn:** sửa `YEARS` trong `src/state.rs`, ví dụ `[i32; 4] = [2026, 2027, 2028, 2029]` (số trong `[i32; 4]` phải bằng số năm). Rồi chạy test (mục Kiểm thử), vì test năm đọc từ mảng này.
+- **Bỏ ô chọn năm ở một trang:** xoá dòng `<YearSelect />` trong file trang đó (`src/home/mod.rs`, `src/pages/dashboard.rs`, `annual.rs`, `history.rs`). Khi đó trang dùng năm mặc định (năm hiện tại).
+- **Đổi độ cao thanh dưới:** hai chỗ phải đổi **cùng lúc**: `h-14` trong `BottomNav` (`app_header.rs`) và số `3.5rem` trong `style/tailwind.css` (khối `body:has(.bottom-nav)` và `.slow-spinner`). Quên một chỗ thì thanh che mất cuối trang hoặc vòng tròn tải đè lên thanh.
+- **Đổi mốc điện thoại / máy tính (768 px):** phải đổi đồng bộ các `md:` ở `BottomNav` (`md:hidden`), `MainMenu` và `SubMenu` (`md:flex`), và hai khối `@media` 768 px / 767 px trong `style/tailwind.css`. Nếu không chắc thì nhờ bot.
+- **Đổi màu thanh dưới:** `bg-[#0a0f1c]` trong `BottomNav`. Màu nền trang: `bg-[#faf7f2]` trong `layout.rs`.
+- **Đổi khoảng cách / cỡ chữ trên điện thoại:** sửa lớp không có tiền tố (ví dụ `px-2`, `text-xl`); lớp có `sm:` hoặc `md:` là của màn hình rộng hơn.
+- **Nhãn cột mã thiết bị:** giá trị đang hiển thị là **Mã tài sản** (mã do kế toán quyết định), nhãn ở `equipment_table.rs`, `equipment_form.rs`, `equipment_detail.rs`. Tên cột trong database (`model_code`) và tiêu đề "MÃ THIẾT BỊ" trong file xuất/nhập CSV giữ nguyên để việc nhập lại file đã xuất vẫn chạy.
+
+Mọi chỉnh sửa dùng quy trình ở mục 6 (xem kết quả, hoàn tác, giữ lại). Để xem đúng giao diện điện thoại ngay trên máy: mở trang trong Chrome, bấm **F12**, bấm biểu tượng điện thoại / máy tính bảng (Toggle device toolbar) rồi chọn cỡ máy.
+
 ## Nguồn Google Sheet (Cài đặt) — hướng dẫn sử dụng
 
 Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**, **lịch sử bảo trì** và **sửa chữa**, rồi kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
@@ -409,6 +452,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-12 | — | mọi trang, nhất là điện thoại | Trang chủ `/` lại là Tổng quan, hub ứng dụng ở `/apps`; điện thoại có thanh ngang ở dòng cuối với nút dropdown chọn ứng dụng + mục con vuốt ngang; bỏ "Kỳ" và ô chọn năm khỏi thanh trên (mặc định năm hiện tại, ô "Năm" riêng ở từng trang cần năm); tiêu đề trang gọn; trang Thiết bị dạng thẻ; vòng tròn tải góc phải dưới; thanh tab Cài đặt kéo ngang; nhãn "Mã tài sản" | `src/components/{app_header,nav,icons,year_select,segmented,page,layout,equipment_table,equipment_form,slow_hint}.rs`, `src/pages/equipment_detail.rs`, `src/state.rs`, `src/app.rs`, `style/tailwind.css` | Chrome F12 → chế độ điện thoại (390 px): thanh dưới có nút ứng dụng, không tràn ngang; máy tính: không thấy thanh dưới |
 | 2026-12-11 | TASK-104 | /settings, tab "Nguồn Google Sheet" (chỉ ADMIN) | Màn hình quản lý 3 loại nguồn Google Sheet: hiện email Service Account để chia sẻ sheet, thêm/sửa (dán ID hoặc link), bật/tắt, xoá, nút "Kiểm tra kết nối" (cả khi chưa lưu) kèm tiêu đề cột và dòng mẫu. Báo riêng khi Google Sheets API chưa bật và khi file là .xlsx; kiểm tra chỉ đọc thử vài dòng đầu thay vì cả vùng | `src/components/settings_sheets.rs`, `src/pages/settings.rs`, `src/server/sheets.rs`, `src/api/sheet_sources.rs` | Vào Cài đặt → Nguồn Google Sheet, thêm 3 nguồn, chia sẻ sheet cho email hiện ở đầu tab rồi bấm Kiểm tra kết nối |
 | 2026-12-10 | TASK-103 | (nền, chưa có giao diện) | Bảng `sheet_sources` (migration 0009) lưu 3 loại nguồn Google Sheet cho dữ liệu bảo trì; code đọc Google tách ra `server/sheets.rs` (BANQUET dùng lại, hành vi giữ nguyên); 7 hàm ADMIN thêm/sửa/bật-tắt/xoá/kiểm tra kết nối (trả tiêu đề cột + 3 dòng mẫu); lời báo lỗi dễ hiểu; file SQL cho Neon. Chưa ghi dữ liệu bảo trì nào | `migrations/0009_sheet_sources.sql`, `src/server/{sheets,sheet_sources}.rs`, `src/api/sheet_sources.rs`, `src/event_visual/server/banquet.rs`, `docs/sql/sheet_sources.sql` | Chạy từng khối trong `docs/sql/sheet_sources.sql` trên Neon (khối 1 xem danh sách); "⟳ ĐỒNG BỘ" ở /events/banquet vẫn chạy như cũ |
 | 2026-12-06 | TASK-102 | mọi trang; hộp "Cập nhật kết quả" ở /maintenance/history | Thanh xanh mảnh ở mép trên khi đang tải (lúc mở trang và lúc chuyển trang), dòng "Đang kết nối cơ sở dữ liệu…" khi chờ lâu, băng "Ứng dụng gặp lỗi… Tải lại trang" nếu trang bị lỗi; hộp Cập nhật kết quả báo "Không có thay đổi nào để lưu" ngay trong tầm nhìn; pool database đóng kết nối rỗi trước khi Neon ngủ | `src/app.rs`, `src/lib.rs`, `src/browser.rs`, `src/components/{slow_hint,equipment_table,execution_forms}.rs`, `src/server/db.rs`, `style/tailwind.css` | Chuyển trang bằng menu: thanh xanh chạy ở trên cùng; mở hộp Cập nhật trên dòng đã Hoàn thành, bấm Lưu không đổi gì: thấy thông báo ngay |
