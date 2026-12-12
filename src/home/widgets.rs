@@ -1,6 +1,5 @@
 use leptos::prelude::*;
 
-use super::config::Panel;
 use super::kpi::Tone;
 
 /// part / whole clamped to [0, 1]; 0.0 when whole <= 0.
@@ -69,25 +68,6 @@ pub fn Ring(ratio: f64) -> impl IntoView {
                 {format!("{:.0}%", ratio * 100.0)}
             </text>
         </svg>
-    }
-}
-
-/// Placeholder frame for the chart panels (a)..(f).
-#[component]
-pub fn PanelFrame(panel: &'static Panel) -> impl IntoView {
-    view! {
-        <section class="flex min-h-64 flex-col rounded-xl border border-white/10 bg-slate-900/60 p-4">
-            <h2 class="text-[12px] font-semibold uppercase tracking-[0.18em] text-slate-200">
-                {format!("{} {}", panel.tag, panel.title)}
-            </h2>
-            <p class="mt-1 text-xs text-slate-400">{panel.description}</p>
-            <div class="flex flex-1 items-center justify-center text-[11px] uppercase tracking-[0.3em] text-slate-600">
-                "SẮP CÓ"
-            </div>
-            <div class="rounded-md border border-white/10 bg-white/[0.02] px-2 py-1 text-[11px] uppercase tracking-widest text-slate-500">
-                {panel.footer}
-            </div>
-        </section>
     }
 }
 

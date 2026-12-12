@@ -489,3 +489,22 @@ mod tests {
         assert_eq!((p.new.len(), p.unchanged, p.removed.len()), (1, 1, 0));
     }
 }
+
+/// Tiệc từ hôm nay đến hết `days` ngày (tối đa 14), gộp tuần hiện tại và tuần kế tiếp, sắp theo ngày rồi buổi.
+pub async fn upcoming(days: i32) -> Result<Vec<EventSummary>, ServerFnError> {
+    let days = i64::from(days.clamp(1, 14));
+    let cur = week_view_db(None, None).await?;
+    let next = week_view_db(Some(cur.next_week.0), Some(cur.next_week.1)).await?;
+    let from = cur.today.clone();
+    let to = NaiveDate::parse_from_str(&from, "%Y-%m-%d")
+        .map(|d| (d + Duration::days(days)).format("%Y-%m-%d").to_string())
+        .map_err(internal)?;
+    let mut events: Vec<EventSummary> = cur
+        .events
+        .into_iter()
+        .chain(next.events)
+        .filter(|e| e.date >= from && e.date < to)
+        .collect();
+    events.sort_by(|a, b| a.date.cmp(&b.date).then(a.slot.cmp(&b.slot)).then(a.id.cmp(&b.id)));
+    Ok(events)
+}

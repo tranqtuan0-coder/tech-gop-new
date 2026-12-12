@@ -8,7 +8,7 @@ use crate::components::equipment_form::{EquipmentFormModal, FormMode};
 use crate::components::equipment_table::{EquipmentTable, ErrorNotice, TableSkeleton};
 use crate::components::icons::{Icon, IconKind};
 use crate::components::page::PageHeader;
-use crate::state::UserContext;
+use crate::state::{feature_visible, FeaturesContext, UserContext};
 use crate::components::form::FilterSelect;
 use crate::api::export::equipment_query;
 use crate::components::export_links::ExportLinks;
@@ -127,6 +127,7 @@ pub fn EquipmentPage() -> impl IntoView {
     let rows = Resource::new(move || filter.get(), |f| list_equipment(f));
 
     // Chỉ để ẩn/hiện nút; server vẫn kiểm tra quyền thật ở mỗi thao tác ghi
+    let features = expect_context::<FeaturesContext>();
     let can_edit = move || {
         user.0
             .get()
@@ -134,6 +135,7 @@ pub fn EquipmentPage() -> impl IntoView {
             .flatten()
             .map(|u| u.can_edit())
             .unwrap_or(false)
+            && feature_visible(features, Some("maintenance.equipment_edit"))
     };
 
     let create_open = RwSignal::new(false);

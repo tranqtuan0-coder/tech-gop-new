@@ -8,12 +8,13 @@ use crate::components::import_panels::{summary_text, PreviewPanel, RecentImports
 use crate::components::modal::Modal;
 use crate::components::page::PageHeader;
 use crate::components::toast::Toasts;
-use crate::state::UserContext;
+use crate::state::{feature_visible, FeaturesContext, UserContext};
 use crate::components::export_links::ExportPanel;
 
 #[component]
 pub fn ImportExportPage() -> impl IntoView {
     let user = expect_context::<UserContext>();
+    let features = expect_context::<FeaturesContext>();
 
     view! {
         <PageHeader
@@ -21,21 +22,16 @@ pub fn ImportExportPage() -> impl IntoView {
             description="Xuất dữ liệu ra CSV hoặc Excel. Quản trị viên có thể nhập từ file CSV (luôn xem trước, rồi xác nhận mới ghi)."
         />
         <div class="space-y-4">
-            <ExportPanel />
+            {move || feature_visible(features, Some("maintenance.export")).then(|| view! { <ExportPanel /> })}
             // UserContext là Resource: phải đọc trong Suspense để server và client hydrate khớp nhau
             <Suspense fallback=|| view! { <TableSkeleton /> }>
                 {move || match user.0.get() {
                     None => view! { <TableSkeleton /> }.into_any(),
-                    Some(Ok(Some(u))) if u.is_admin() => view! { <ImportSection /> }.into_any(),
-                    _ => view! {
-                        <div class="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-8 text-center">
-                            <p class="text-sm font-medium text-slate-200">"Chỉ quản trị viên được nhập dữ liệu"</p>
-                            <p class="mt-1 text-sm text-slate-400">
-                                "Nếu bạn cần cập nhật dữ liệu từ file, hãy liên hệ quản trị viên."
-                            </p>
-                        </div>
+                    Some(Ok(Some(u))) if u.is_admin() && feature_visible(features, Some("maintenance.import")) => {
+                        view! { <ImportSection /> }.into_any()
                     }
-                    .into_any(),
+                    // Không phải quản trị viên (hoặc nhập file đang tắt): ẩn hẳn phần nhập, không hiện khung giải thích
+                    _ => ().into_any(),
                 }}
             </Suspense>
         </div>

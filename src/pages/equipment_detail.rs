@@ -13,7 +13,7 @@ use crate::components::maintenance_log_card::MaintenanceLogCard;
 use crate::components::plan_cell::{PlanCellView, PlanLegend};
 use crate::components::modal::Modal;
 use crate::components::toast::Toasts;
-use crate::state::UserContext;
+use crate::state::{feature_visible, FeaturesContext, UserContext};
 
 fn action_label(action: &str) -> &'static str {
     match action {
@@ -42,6 +42,7 @@ pub fn EquipmentDetailPage() -> impl IntoView {
     let code = move || params.with(|p| p.get("id").unwrap_or_default());
     let user = expect_context::<UserContext>();
 
+    let features = expect_context::<FeaturesContext>();
     let can_edit = move || {
         user.0
             .get()
@@ -49,6 +50,7 @@ pub fn EquipmentDetailPage() -> impl IntoView {
             .flatten()
             .map(|u| u.can_edit())
             .unwrap_or(false)
+            && feature_visible(features, Some("maintenance.equipment_edit"))
     };
 
     // Tăng số này để tải lại dữ liệu (sau khi sửa)

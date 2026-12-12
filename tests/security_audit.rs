@@ -21,6 +21,8 @@ const USER: &[&str] = &[
     "list_repairs",
     "equipment_maintenance_log",
     "my_apps",
+    "my_features",
+    "home_recent_activity",
 ];
 
 /// Editor và Admin: GHI dữ liệu bảo trì.

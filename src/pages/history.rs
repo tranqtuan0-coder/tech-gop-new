@@ -13,7 +13,7 @@ use crate::components::history_table::HistoryTable;
 use crate::components::icons::{Icon, IconKind};
 use crate::components::page::PageHeader;
 use crate::components::year_select::YearSelect;
-use crate::state::{AppState, UserContext};
+use crate::state::{feature_visible, AppState, FeaturesContext, UserContext};
 
 const SELECT_CLASS: &str = "h-10 w-full rounded-xl border border-white/10 bg-slate-900/70 px-3 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/30";
 
@@ -45,7 +45,12 @@ pub fn HistoryPage() -> impl IntoView {
     let user = expect_context::<UserContext>();
 
     // Chỉ để ẩn/hiện nút; server vẫn kiểm tra quyền thật ở mỗi thao tác ghi
-    let can_edit = move || user.0.get().and_then(|r| r.ok()).flatten().map(|u| u.can_edit()).unwrap_or(false);
+    let features = expect_context::<FeaturesContext>();
+    // Nút Thêm/Xóa chỉ hiện khi tính năng "Thêm, xóa lịch sử bảo trì" đang bật cho tài khoản này
+    let can_edit = move || {
+        user.0.get().and_then(|r| r.ok()).flatten().map(|u| u.can_edit()).unwrap_or(false)
+            && feature_visible(features, Some("maintenance.history_edit"))
+    };
 
     let filter = RwSignal::new(HistoryFilter::default());
     let refresh = RwSignal::new(0u32);

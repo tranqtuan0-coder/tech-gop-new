@@ -4,11 +4,11 @@ use leptos_router::components::A;
 use leptos_router::hooks::{use_location, use_query_map};
 
 use super::icons::{Icon, IconKind};
-use super::nav::{active_section, sub_item_active, sub_items, SECTIONS};
+use super::nav::{active_section, sub_item_active, sub_items, MAINTENANCE_SUB, SECTIONS};
 use crate::api::auth::logout;
 use crate::browser::hard_navigate;
 use crate::home::config::{APP_NAME, SUBTITLE};
-use crate::state::{app_visible, AppsContext, UserContext};
+use crate::state::{app_has_feature, app_visible, nav_item_visible, AppsContext, FeaturesContext, UserContext};
 
 /// Current local time as "hh:mm" (browser only; "--:--" during SSR).
 pub(crate) fn now_hhmm() -> String {
@@ -97,6 +97,23 @@ fn TopRow() -> impl IntoView {
     }
 }
 
+/// Mục chính hiện khi app còn ít nhất một tính năng dùng được; riêng BẢO TRÌ còn cần ít nhất một mục con dùng được.
+fn section_has_items(index: usize, apps: AppsContext, features: FeaturesContext) -> bool {
+    match SECTIONS[index].app {
+        // Mục chính của một app chỉ hiện khi người dùng còn dùng được ít nhất một tính năng của app đó
+        Some(app) if !app_has_feature(features, app) => false,
+        _ => index != 1 || MAINTENANCE_SUB.iter().any(|it| nav_item_visible(apps, features, it.href)),
+    }
+}
+
+/// Đường dẫn của mục chính. BẢO TRÌ mở mục con đầu tiên còn dùng được (không phải lúc nào cũng là Tổng quan).
+fn section_href(index: usize, default: &'static str, apps: AppsContext, features: FeaturesContext) -> &'static str {
+    if index == 1 {
+        return MAINTENANCE_SUB.iter().find(|it| nav_item_visible(apps, features, it.href)).map(|it| it.href).unwrap_or(default);
+    }
+    default
+}
+
 fn is_admin_user(user: UserContext) -> bool {
     user.0.get().and_then(|r| r.ok()).flatten().map(|u| u.is_admin()).unwrap_or(false)
 }
@@ -105,6 +122,7 @@ fn is_admin_user(user: UserContext) -> bool {
 fn MainMenu() -> impl IntoView {
     let user = expect_context::<UserContext>();
     let apps = expect_context::<AppsContext>();
+    let features = expect_context::<FeaturesContext>();
     let path = use_location().pathname;
     view! {
         // Điện thoại: menu chính nằm ở thanh dưới cùng (BottomNav), nên ẩn hàng này
@@ -118,6 +136,7 @@ fn MainMenu() -> impl IntoView {
                         .enumerate()
                         .filter(|(_, s)| !s.admin_only || admin)
                         .filter(|(_, s)| app_visible(apps, s.app))
+                        .filter(|(i, _)| section_has_items(*i, apps, features))
                         .map(|(i, s)| {
                             let cls = if Some(i) == current {
                                 "bg-cyan-400/20 text-white"
@@ -126,7 +145,7 @@ fn MainMenu() -> impl IntoView {
                             };
                             view! {
                                 <A
-                                    href=s.href
+                                    href=section_href(i, s.href, apps, features)
                                     attr:class=format!("px-5 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition [clip-path:polygon(8px_0,100%_0,calc(100%-8px)_100%,0_100%)] {cls}")
                                 >
                                     {s.label}
@@ -147,6 +166,7 @@ fn MainMenu() -> impl IntoView {
 fn BottomNav() -> impl IntoView {
     let user = expect_context::<UserContext>();
     let apps = expect_context::<AppsContext>();
+    let features = expect_context::<FeaturesContext>();
     let path = use_location().pathname;
     let query = use_query_map();
     let open = RwSignal::new(false);
@@ -175,6 +195,7 @@ fn BottomNav() -> impl IntoView {
                             .enumerate()
                             .filter(|(_, s)| !s.admin_only || admin)
                             .filter(|(_, s)| app_visible(apps, s.app))
+                            .filter(|(i, _)| section_has_items(*i, apps, features))
                             .collect::<Vec<_>>();
                         let (label, icon) = match current {
                             Some(i) => (SECTIONS[i].label, SECTIONS[i].icon),
@@ -184,7 +205,7 @@ fn BottomNav() -> impl IntoView {
                         let subs = if current == Some(4) && !admin { &[][..] } else { sub_items(current) };
                         let tabs = subs
                             .iter()
-                            .filter(|it| app_visible(apps, crate::apps::app_for_path(it.href)))
+                            .filter(|it| nav_item_visible(apps, features, it.href))
                             .map(|it| {
                                 let cls = if sub_item_active(&p, tab.as_deref(), it) {
                                     "bg-white/10 text-cyan-300"
@@ -212,7 +233,7 @@ fn BottomNav() -> impl IntoView {
                                         .iter()
                                         .map(|(i, s)| {
                                             // Sao chép sang biến cục bộ: view không được giữ tham chiếu tới `sections`
-                                            let (href, label, icon) = (s.href, s.label, s.icon);
+                                            let (href, label, icon) = (section_href(*i, s.href, apps, features), s.label, s.icon);
                                             let cls = if Some(*i) == current {
                                                 "bg-white/10 text-cyan-300"
                                             } else {
@@ -271,6 +292,7 @@ fn BottomNav() -> impl IntoView {
 fn SubMenu() -> impl IntoView {
     let user = expect_context::<UserContext>();
     let apps = expect_context::<AppsContext>();
+    let features = expect_context::<FeaturesContext>();
     let path = use_location().pathname;
     let query = use_query_map();
     view! {
@@ -286,8 +308,8 @@ fn SubMenu() -> impl IntoView {
                 }
                 let links = items
                     .iter()
-                    // Mục thuộc app nào thì chỉ hiện khi app đó dùng được (suy ra từ đường dẫn)
-                    .filter(|it| app_visible(apps, crate::apps::app_for_path(it.href)))
+                    // Mục chỉ hiện khi app và tính năng của nó dùng được (suy ra từ đường dẫn)
+                    .filter(|it| nav_item_visible(apps, features, it.href))
                     .map(|it| {
                         let cls = if sub_item_active(&p, tab.as_deref(), it) {
                             "bg-white/10 text-white"

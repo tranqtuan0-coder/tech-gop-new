@@ -91,7 +91,7 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
     let month_span = weeks.first().zip(weeks.last()).map(|(f, l)| (f.start, l.end));
 
     // Năm truy vấn độc lập: chạy ĐỒNG THỜI để cả trang chỉ chờ lượt chậm nhất, không cộng dồn từng lượt.
-    let (equipment_total, group_rows, year_devices, month_devices, recent_rows) = tokio::try_join!(
+    let (equipment_total, group_rows, year_devices, month_devices, recent) = tokio::try_join!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM equipment WHERE deleted_at IS NULL").fetch_one(pool),
         sqlx::query_as::<_, (String, i64)>(
             "SELECT g.name, count(*) \
@@ -107,16 +107,7 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
                 None => Ok(Vec::new()),
             }
         },
-        // Sự kiện tài khoản (entity_type = 'user') là thông tin quản trị nên không hiện ở đây
-        sqlx::query_as::<_, (Option<String>, String, Option<String>)>(
-            "SELECT h.summary, \
-                    to_char(h.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI'), \
-                    u.full_name \
-             FROM maintenance_history h LEFT JOIN users u ON u.id = h.user_id \
-             WHERE h.entity_type <> 'user' \
-             ORDER BY h.created_at DESC LIMIT 6",
-        )
-        .fetch_all(pool),
+        crate::server::history::recent_activity(pool),
     )
     .map_err(db_error)?;
 
@@ -169,11 +160,6 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
                 format!("Đến hạn {}", plan::fmt_full(next))
             },
         })
-        .collect();
-
-    let recent = recent_rows
-        .into_iter()
-        .map(|(summary, when, who)| RecentItem { summary, when, who })
         .collect();
 
     Ok(DashboardData {

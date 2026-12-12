@@ -154,6 +154,13 @@ pub async fn load_banquet_week(
     crate::event_visual::server::banquet::week_view_db(year, week).await
 }
 
+/// Tiệc Banquet trong `days` ngày tới (kể từ hôm nay, giờ Việt Nam), cho trang chủ.
+#[server(prefix = "/api/banquet")]
+pub async fn upcoming_banquet(days: i32) -> Result<Vec<EventSummary>, ServerFnError> {
+    crate::event_visual::server::auth::require_user().await?;
+    crate::event_visual::server::banquet::upcoming(days).await
+}
+
 /// Xem trước đồng bộ lịch Banquet từ một nguồn Google Sheet loại `banquet` (chỉ ADMIN). Không ghi gì.
 #[server(prefix = "/api/banquet")]
 pub async fn preview_banquet_sync(source_id: String) -> Result<crate::api::sheet_sync::SyncPreview, ServerFnError> {
