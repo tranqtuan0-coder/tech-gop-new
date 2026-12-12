@@ -19,6 +19,8 @@ pub mod modal;
 pub mod monthly_grid;
 pub mod nav;
 pub mod page;
+pub mod plan_cell;
+pub mod plan_filters;
 pub mod segmented;
 pub mod settings_accounts;
 pub mod settings_apps;

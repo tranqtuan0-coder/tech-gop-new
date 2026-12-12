@@ -1,13 +1,12 @@
-pub mod annual;
 pub mod apps;
 pub mod assets;
+pub mod auto_plan;
 pub mod auth;
 pub mod db;
 pub mod equipment;
 pub mod execution;
 pub mod export;
 pub mod import;
-pub mod monthly;
 pub mod security;
 pub mod sheet_sources;
 pub mod sheet_sync;

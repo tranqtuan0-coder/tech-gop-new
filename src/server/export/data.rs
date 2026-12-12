@@ -2,11 +2,10 @@ use chrono::NaiveDate;
 use sqlx::{PgPool, Postgres, QueryBuilder};
 
 use super::Table;
-use crate::api::annual::{push_annual_filters, AnnualFilter};
 use crate::api::equipment::{push_filters, sort_column, EquipmentFilter, FROM_CLAUSE};
 use crate::api::execution::{push_exec_inner, status_label, STATUS_FILTERS};
 use crate::api::export::ExportParams;
-use crate::api::monthly::push_search_group;
+use crate::server::auto_plan as plan;
 use crate::server::weeks::weeks_of_month;
 
 /// Số dòng tối đa mỗi file.
@@ -101,131 +100,96 @@ pub async fn equipment(pool: &PgPool, p: &ExportParams) -> Result<Table, ExportE
     })
 }
 
-/// Kế hoạch năm: chỉ các thiết bị CÓ kế hoạch ở năm đó. Cùng bố cục với file nhập nên có thể nhập lại.
+/// Kế hoạch năm TỰ TÍNH (xem `server/auto_plan.rs`): thiết bị có tần suất bảo trì, mỗi tháng là ngày đã bảo trì, "X" hoặc rỗng.
 pub async fn annual(pool: &PgPool, year: i32, p: &ExportParams) -> Result<Table, ExportError> {
     check_year(year)?;
-    let filter = AnnualFilter {
-        search: p.search.clone(),
-        group: p.group.clone(),
-        ..Default::default()
-    };
+    let (from, to) = plan::year_bounds(year).ok_or_else(|| ExportError::Invalid("Năm không hợp lệ.".to_string()))?;
+    let today = plan::today(pool).await?;
+    let devices = plan::load_devices(pool, &p.search, &p.group, from, to).await?;
+    check_size(devices.len())?;
+    let items = plan::compute(devices, &plan::month_ranges(year), today);
 
-    let mut qb = QueryBuilder::<Postgres>::new(
-        "SELECT e.code, e.name, e.frequency_label, g.name, e.location, e.model_code, e.type_label, \
-                coalesce(array_agg(m.month ORDER BY m.month) FILTER (WHERE m.month IS NOT NULL), ARRAY[]::int2[]) \
-         FROM equipment e \
-         JOIN equipment_groups g ON g.id = e.group_id \
-         LEFT JOIN maintenance_plans p ON p.equipment_id = e.id AND p.year = ",
-    );
-    qb.push_bind(year);
-    qb.push(" LEFT JOIN plan_months m ON m.plan_id = p.id");
-    push_annual_filters(&mut qb, &filter);
-    qb.push(
-        " AND p.id IS NOT NULL \
-          GROUP BY e.id, e.code, e.name, e.frequency_label, g.name, e.location, e.model_code, e.type_label \
-          ORDER BY e.code LIMIT ",
-    );
-    qb.push_bind(MAX_ROWS + 1);
-
-    type Row = (String, String, String, String, Option<String>, Option<String>, Option<String>, Vec<i16>);
-    let rows: Vec<Row> = qb.build_query_as::<Row>().fetch_all(pool).await?;
-    check_size(rows.len())?;
-
-    let mut head = headers(&[
-        "ID THIẾT BỊ",
-        "TÊN THIẾT BỊ",
-        "TẦN SUẤT BẢO TRÌ",
-        "NHÓM THIẾT BỊ",
-        "VỊ TRÍ",
-        "MÃ THIẾT BỊ",
-        "LOẠI THIẾT BỊ",
-    ]);
+    let mut head = headers(&["ID THIẾT BỊ", "TÊN THIẾT BỊ", "NHÓM THIẾT BỊ", "TẦN SUẤT BẢO TRÌ", "BẢO TRÌ GẦN NHẤT"]);
     for m in 1..=12 {
         head.push(format!("T{m}"));
     }
-
-    let body = rows
+    let body = items
         .into_iter()
-        .map(|(code, name, freq, group, location, model, kind, months)| {
-            let mut cells = vec![code, name, freq, group, text(location), text(model), text(kind)];
-            for m in 1..=12i16 {
-                cells.push(if months.contains(&m) { "X".to_string() } else { String::new() });
-            }
+        .map(|c| {
+            let mut cells = vec![
+                c.device.code,
+                c.device.name,
+                c.device.group_name,
+                c.device.frequency_label,
+                c.device.last.map(plan::fmt_full).unwrap_or_default(),
+            ];
+            cells.extend(c.cells.iter().map(|x| x.text()));
             cells
         })
         .collect();
 
-    let mut widths = vec![14.0, 48.0, 18.0, 16.0, 30.0, 22.0, 18.0];
-    widths.extend(std::iter::repeat(5.5).take(12));
+    let mut widths = vec![14.0, 48.0, 16.0, 18.0, 18.0];
+    widths.extend(std::iter::repeat(7.0).take(12));
 
     Ok(Table {
         sheet_name: format!("Kế hoạch {year}"),
-        // Hai dòng đầu giống file gốc: tiêu đề và ô "Năm" (để nhập lại tự nhận đúng năm)
         preamble: vec![
-            vec![format!("KẾ HOẠCH BẢO TRÌ NĂM {year}")],
-            vec!["Năm".to_string(), year.to_string()],
+            vec![format!("KẾ HOẠCH BẢO TRÌ NĂM {year} (tự tính từ tần suất và lịch sử bảo trì)")],
+            vec!["Ô tháng: ngày = đã bảo trì; X = đến kỳ chưa thực hiện; trống = không có kỳ".to_string()],
         ],
         headers: head,
         rows: body,
         widths,
-        centered_from: Some(7),
+        centered_from: Some(5),
     })
 }
 
-/// Lịch tuần của một tháng: các thiết bị có lịch trong các tuần ISO của tháng đó.
+/// Lịch tháng TỰ TÍNH: thiết bị đến kỳ hoặc đã bảo trì trong các tuần ISO của tháng; mỗi tuần là ngày, "X" hoặc rỗng.
 pub async fn monthly(pool: &PgPool, year: i32, month: i32, p: &ExportParams) -> Result<Table, ExportError> {
     check_year(year)?;
     if !(1..=12).contains(&month) {
         return Err(ExportError::Invalid("Tháng không hợp lệ.".to_string()));
     }
     let info = weeks_of_month(year, month as u32);
-    let week_nums: Vec<i16> = info.iter().map(|w| w.week).collect();
+    let (Some(first), Some(last)) = (info.first(), info.last()) else {
+        return Err(ExportError::Invalid("Tháng không có tuần nào.".to_string()));
+    };
+    let today = plan::today(pool).await?;
+    let devices = plan::load_devices(pool, &p.search, &p.group, first.start, last.end).await?;
+    let items: Vec<plan::Computed> = plan::compute(devices, &plan::week_ranges(&info), today)
+        .into_iter()
+        .filter(|c| c.cells.iter().any(|x| !x.is_empty()))
+        .collect();
+    check_size(items.len())?;
 
-    let mut qb = QueryBuilder::<Postgres>::new(
-        "SELECT e.code, g.name, e.name, max(s.form), e.frequency_label, array_agg(s.iso_week ORDER BY s.iso_week) \
-         FROM maintenance_schedules s \
-         JOIN equipment e ON e.id = s.equipment_id AND e.deleted_at IS NULL \
-         JOIN equipment_groups g ON g.id = e.group_id \
-         WHERE s.week_year = ",
-    );
-    qb.push_bind(year);
-    qb.push(" AND s.iso_week = ANY(").push_bind(week_nums).push(")");
-    push_search_group(&mut qb, &p.search, &p.group);
-    qb.push(" GROUP BY e.id, e.code, g.name, e.name, e.frequency_label ORDER BY e.code LIMIT ")
-        .push_bind(MAX_ROWS + 1);
-
-    type Row = (String, String, String, Option<String>, String, Vec<i16>);
-    let rows: Vec<Row> = qb.build_query_as::<Row>().fetch_all(pool).await?;
-    check_size(rows.len())?;
-
-    let mut head = headers(&["ID THIẾT BỊ", "NHÓM THIẾT BỊ", "TÊN THIẾT BỊ", "HÌNH THỨC", "TẦN SUẤT BẢO TRÌ"]);
+    let mut head = headers(&["ID THIẾT BỊ", "NHÓM THIẾT BỊ", "TÊN THIẾT BỊ", "TẦN SUẤT BẢO TRÌ"]);
     for w in &info {
         head.push(format!("TUẦN {}", w.week));
     }
-
-    let body = rows
+    let body = items
         .into_iter()
-        .map(|(code, group, name, form, freq, weeks)| {
-            let mut cells = vec![code, group, name, text(form), freq];
-            for w in &info {
-                cells.push(if weeks.contains(&w.week) { "X".to_string() } else { String::new() });
-            }
+        .map(|c| {
+            let mut cells = vec![c.device.code, c.device.group_name, c.device.name, c.device.frequency_label];
+            cells.extend(c.cells.iter().map(|x| x.text()));
             cells
         })
         .collect();
 
-    let mut widths = vec![14.0, 16.0, 48.0, 14.0, 18.0];
+    let mut widths = vec![14.0, 16.0, 48.0, 18.0];
     widths.extend(std::iter::repeat(10.0).take(info.len()));
 
     Ok(Table {
         sheet_name: format!("Lịch tuần {month:02}-{year}"),
-        preamble: vec![vec![format!(
-            "LỊCH BẢO TRÌ THÁNG {month}/{year} (tuần ISO 8601, tính vào tháng chứa ngày thứ Năm của tuần)"
-        )]],
+        preamble: vec![
+            vec![format!(
+                "LỊCH BẢO TRÌ THÁNG {month}/{year} (tự tính; tuần ISO 8601, tính vào tháng chứa ngày thứ Năm của tuần)"
+            )],
+            vec!["Ô tuần: ngày = đã bảo trì; X = đến kỳ chưa thực hiện; trống = không có kỳ".to_string()],
+        ],
         headers: head,
         rows: body,
         widths,
-        centered_from: Some(5),
+        centered_from: Some(4),
     })
 }
 

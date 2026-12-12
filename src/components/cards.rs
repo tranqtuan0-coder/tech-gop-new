@@ -1,6 +1,7 @@
 use leptos::prelude::*;
 
 use super::format::fmt_int;
+use crate::api::plan::PlanStats;
 use super::icons::{Icon, IconKind};
 
 /// Thẻ KPI: tiêu đề + biểu tượng, nội dung là một hay nhiều `SourceLine`.
@@ -74,4 +75,31 @@ pub fn ChartCard(
             {children()}
         </div>
     }
+}
+/// Các dòng số liệu của kế hoạch tự tính: thiết bị cần bảo trì, lượt, đã thực hiện (kèm thanh), chưa thực hiện.
+/// Không có thiết bị nào có tần suất thì hiện chữ giải thích thay vì số 0.
+#[component]
+pub fn PlanLines(stats: PlanStats, #[prop(into)] empty: String) -> impl IntoView {
+    if stats.devices_with_frequency == 0 {
+        return view! { <p class="text-sm italic text-slate-500">{empty}</p> }.into_any();
+    }
+    let total = stats.total();
+    let pct = if total > 0 { (stats.done * 100 / total) as i32 } else { 0 };
+    let overdue_note = (stats.overdue > 0).then(|| {
+        view! { <CardNote text=format!("Trong đó {} lượt đã quá hạn. Tính từ tần suất và Lịch sử bảo trì.", fmt_int(stats.overdue)) /> }
+    });
+    let no_history_note = (stats.no_history > 0).then(|| {
+        view! { <CardNote text=format!("{} thiết bị chưa có lịch sử bảo trì nên chưa tính được kỳ.", fmt_int(stats.no_history)) /> }
+    });
+    view! {
+        <SourceLine source="Cần bảo trì" value=Some(stats.devices_in_period) empty="" unit="thiết bị" />
+        <SourceLine source="Đã thực hiện" value=Some(stats.done) empty="" unit="lượt" />
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+            <div class="h-full rounded-full bg-emerald-400" style=format!("width: {pct}%")></div>
+        </div>
+        <SourceLine source="Chưa thực hiện" value=Some(stats.pending) empty="" unit="lượt" />
+        {overdue_note}
+        {no_history_note}
+    }
+    .into_any()
 }
