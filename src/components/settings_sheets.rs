@@ -25,6 +25,7 @@ fn kind_label(kind: &str) -> &'static str {
         "equipment" => "Danh sách thiết bị",
         "maintenance_log" => "Lịch sử bảo trì",
         "repair_log" => "Sửa chữa",
+        "banquet" => "Lịch Banquet",
         _ => "Khác",
     }
 }
@@ -108,6 +109,7 @@ pub fn SheetSourcesPanel() -> impl IntoView {
             sync_target.get().map(|item| view! {
                 <SheetSyncModal
                     source_id=item.id.clone()
+                    kind=item.kind.clone()
                     label=item.label.clone()
                     on_close=Callback::new(move |_| sync_target.set(None))
                     on_done=on_changed
@@ -454,6 +456,12 @@ fn SourceFormModal(
                         {kind_options}
                     </select>
                 </label>
+                {move || (kind.get() == "banquet").then(|| view! {
+                    <p class="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-slate-300">
+                        "Lịch Banquet đọc theo vị trí cột, không theo tên tiêu đề: C = ngày, D = giờ, E = sự kiện, F = số khách, G = sảnh. "
+                        "Dòng không có ngày hợp lệ (ví dụ dòng tiêu đề) được bỏ qua. Mỗi lần đồng bộ thay toàn bộ lịch Banquet bằng nội dung sheet."
+                    </p>
+                })}
                 <label class="block">
                     <span class=LABEL_CLASS>"Nhãn (tên gọi, không trùng nhau)"</span>
                     <input

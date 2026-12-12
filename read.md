@@ -117,7 +117,7 @@ Nguồn duy nhất: `src/apps.rs` (`FEATURES`, `FEATURE_FNS`, `FEATURE_ROUTES`).
 | Khóa | Tên | Mức tối thiểu | Trang/đường dẫn | Hàm server |
 |---|---|---|---|---|
 | `banquet.view` | Xem lịch tiệc | Chỉ xem trở lên | `/events/banquet` | `load_banquet`, `load_banquet_week` |
-| `banquet.sync` | Đồng bộ banquet | Chỉ quản trị viên | — | `sync_banquet` |
+| `banquet.sync` | Đồng bộ banquet | Chỉ quản trị viên | — | `preview_banquet_sync`, `commit_banquet_sync` |
 
 #### Quét mail (`mail`)
 
@@ -192,14 +192,14 @@ Hướng dẫn tự sửa chữ/màu/kích thước cho người không chuyên 
 |---|---|---|
 | `src/app.rs` | Bảng route. `/` và `/overview` → `home::HomePage` (Tổng quan); `/apps` → `pages::hub::HubPage`. Meta viewport có `viewport-fit=cover` | `viewport-fit=cover` để `env(safe-area-inset-bottom)` chừa chỗ cho thanh cử chỉ của điện thoại |
 | `src/components/app_header.rs` | `TopRow` (thanh trên mỏng), `MainMenu` + `SubMenu` (máy tính, `hidden … md:flex`), `BottomNav` (điện thoại, `md:hidden`) | `BottomNav` cố định ở đáy (`fixed inset-x-0 bottom-0`); nút trái bật/tắt `open`, danh sách `absolute bottom-full`; lớp phủ trong suốt `fixed inset-0` đóng danh sách khi bấm ra ngoài; một `Effect` theo `path` đóng danh sách sau khi chuyển trang. Dải tab bên phải là `sub_items(current)` trong `overflow-x-auto` |
-| `src/components/nav.rs` | `SECTIONS`, `MAINTENANCE_SUB`, `ADMIN_SUB`, `active_section(path)` | Dùng chung cho thanh máy tính và thanh điện thoại. Mục QUẢN TRỊ chỉ hiện cho ADMIN; mục có `app: Some(khóa)` ẩn theo `app_visible` |
+| `src/components/nav.rs` | `SECTIONS`, `MAINTENANCE_SUB`, `active_section(path)` | Dùng chung cho thanh máy tính và thanh điện thoại. Mục QUẢN TRỊ chỉ hiện cho ADMIN, trỏ tới `/settings`; hàng menu con của nó là `SETTINGS_TABS` (các tab Cài đặt, chọn bằng `?tab=<khóa>`, khóa hợp lệ lấy qua `settings_tab_key`, mặc định `users`). Quét mail là nhóm Mail trong tab `sources` (`settings_sources.rs` + `settings_mail.rs`); `/events/admin` chỉ còn chuyển hướng về `/settings?tab=sources` và vẫn thuộc app `mail` ở luật chặn theo app; mục có `app: Some(khóa)` ẩn theo `app_visible` |
 | `src/state.rs` | `YEARS`, `year_at_vn`, `clamp_year`, `current_year()`, `AppState.year` | Năm mặc định = năm hiện tại giờ Việt Nam (UTC+7). `year_at_vn` là hàm thuần, server và trình duyệt cùng dùng để năm lúc hydrate khớp bản render ở server. `clamp_year` ép về khoảng `YEARS` |
 | `src/components/year_select.rs` | `YearSelect`: ô chọn năm gắn với `AppState.year` | Thay cho ô năm trên thanh trên. Đặt trong `PageHeader` của Kế hoạch năm, Lịch sử, Dashboard và đầu Tổng quan `/` |
 | `src/components/segmented.rs` | Thanh tab dạng viên thuốc (Cài đặt) | `overflow-x-auto` + `touch-pan-x` + `overscroll-x-contain`; nút `shrink-0 whitespace-nowrap` nên không xuống dòng mà kéo ngang. Phương án xuống dòng (nhánh `fix-segmented-wrap`) đã bỏ |
 | `src/components/layout.rs` | `Frame`: điện thoại tràn hết bề ngang, không viền; từ `sm` bo tròn | |
 | `src/components/page.rs` | `PageHeader`: điện thoại chữ nhỏ, ẩn mô tả | `breadcrumb.rs` ẩn dưới `sm` |
 | `src/components/equipment_table.rs` | Dưới `md`: danh sách thẻ; từ `md`: bảng | Cột `model_code` có nhãn "Mã tài sản" (xem 7.2) |
-| `src/components/slow_hint.rs` | Sau `after_ms` (mặc định 2000) hiện `.slow-spinner` | CSS trong `style/tailwind.css`; điện thoại nâng lên trên thanh dưới (`3.5rem`) |
+| `src/components/slow_hint.rs` | `SlowHint` (đặt ở nơi chờ) tăng bộ đếm `SlowCount` sau `after_ms` (mặc định 2000); `SlowSpinner` (đặt một lần ở `app.rs`, ngoài khung) vẽ đúng một `.slow-spinner` khi bộ đếm > 0 | CSS trong `style/tailwind.css`; điện thoại nâng lên trên thanh dưới (`3.5rem`) |
 | `style/tailwind.css` | `body:has(.bottom-nav)` thêm `padding-bottom` dưới 768 px; `.slow-spinner` | Số `3.5rem` phải khớp độ cao thanh dưới (`h-14` trong `BottomNav`) |
 
 Quy ước màn hình: Tailwind `sm` = 640 px, `md` = 768 px. "Điện thoại" trong mã là dưới 768 px. Ba chỗ cùng dùng mốc 768 px phải đổi cùng nhau: `md:` ở `BottomNav`/`MainMenu`/`SubMenu`, và hai `@media` trong `style/tailwind.css`.
@@ -270,6 +270,8 @@ Một chiều **sheet → ứng dụng**. Không bao giờ ghi ngược vào she
 - **Lịch sử bảo trì**: chỉ để **xem** ở trang chi tiết thiết bị, **không** tự đánh dấu "đã làm" vào lịch tuần. Chống nhập lặp bằng `fingerprint` = SHA-256 của (ngày, ID, hình thức, nội dung) + số lần xuất hiện (`#1`, `#2`…), nên đồng bộ lại nhiều lần không nhân đôi dòng; hai dòng giống hệt trong sheet vẫn là hai dòng. ID chưa có trong danh sách thiết bị vẫn nhập được (không dùng khóa ngoại) và tự khớp khi thiết bị được thêm sau; các ID lạ được đếm một lần cho mỗi mã và liệt kê để bổ sung.
 - **Sửa chữa**: bắt buộc có ngày ghi nhận. `equipment_code` có thể trống (khi đó `title` mô tả sự cố). Vân tay chỉ gồm cột ổn định (ngày ghi nhận, ID, tên, tình trạng/mã lỗi); các cột tiến độ (ngày bắt đầu/hoàn thành, nguyên nhân, phương án, tình trạng sau) **không** vào vân tay vì được điền dần, nên đồng bộ lại **cập nhật** dòng cũ thay vì tạo dòng mới.
 - Cột có dữ liệu nhưng chương trình chưa lưu (`unsaved_columns`) được báo ở bản xem trước.
+
+**Nguồn Lịch Banquet (`kind = 'banquet'`, migration 0013)**: cùng bảng `sheet_sources`, quản lý, kiểm tra kết nối, bật/tắt, xóa như các nguồn khác; đồng bộ có xem trước nhưng đi qua hai hàm riêng của app banquet (`preview_banquet_sync`, `commit_banquet_sync` trong `src/event_visual/api.rs`, chỉ ADMIN, thuộc tính năng `banquet.sync`). Logic ở `src/event_visual/server/banquet.rs`: `pick_columns` lấy cột theo **vị trí** (C=ngày, D=giờ, E=sự kiện, F=khách, G=sảnh), `parse_rows` bỏ dòng không có ngày hợp lệ (kể cả dòng tiêu đề), `plan` so với bảng `banquet_events` theo tập nhiều phần tử (dòng giống hệt vẫn là hai dòng) để ra dòng mới / không đổi / sẽ bị xóa, `run_rows` xem trước (không ghi) hoặc ghi. **Khác thiết bị**: đồng bộ thật **xóa rồi nạp lại toàn bộ** `banquet_events` trong một transaction, nên dòng không còn trong sheet bị xóa (hộp xem trước ghi rõ "SẼ BỊ XÓA"); sheet không có dòng ngày hợp lệ thì bị chặn và giữ nguyên dữ liệu. Mỗi lần đồng bộ thật ghi một dòng `IMPORT` vào `maintenance_history`. Hai biến môi trường cũ `GOOGLE_SHEET_ID` và `GOOGLE_SHEET_RANGE` không còn dùng cho nút đồng bộ (hàm `fetch_rows` cũ vẫn đọc chúng cho `load_banquet`). Nút đồng bộ cũ ở trang Banquet và nút làm mới mail ở trang Lịch đã bỏ.
 
 **Cấu trúc mã**: `parse.rs` (thuần, không database, không mạng; dễ test), `db.rs` (đọc sheet, so với database, ghi), `mod.rs`.
 

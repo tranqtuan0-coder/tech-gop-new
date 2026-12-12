@@ -25,6 +25,8 @@ pub mod settings_apps;
 pub mod year_select;
 pub mod slow_hint;
 pub mod settings_logs;
+pub mod settings_mail;
+pub mod settings_sources;
 pub mod settings_sheets;
 pub mod sheet_sync_modal;
 pub mod toast;

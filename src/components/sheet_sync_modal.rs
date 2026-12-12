@@ -6,6 +6,7 @@ use leptos::prelude::*;
 use super::modal::Modal;
 use super::toast::Toasts;
 use crate::api::sheet_sync::{commit_sheet_sync, preview_sheet_sync, SyncPreview};
+use crate::event_visual::api::{commit_banquet_sync, preview_banquet_sync};
 
 const CANCEL_CLASS: &str = "h-10 rounded-xl border border-white/10 px-4 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-60";
 const SUBMIT_CLASS: &str = "h-10 rounded-xl bg-cyan-400 px-5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-60";
@@ -16,6 +17,7 @@ fn kind_noun(kind: &str) -> &'static str {
         "equipment" => "thiết bị",
         "maintenance_log" => "dòng lịch sử bảo trì",
         "repair_log" => "dòng sửa chữa",
+        "banquet" => "dòng lịch tiệc",
         _ => "dòng",
     }
 }
@@ -23,6 +25,8 @@ fn kind_noun(kind: &str) -> &'static str {
 #[component]
 pub fn SheetSyncModal(
     source_id: String,
+    /// Loại nguồn: "banquet" dùng hàm đồng bộ riêng của lịch Banquet, các loại khác dùng hàm bảo trì.
+    kind: String,
     label: String,
     on_close: Callback<()>,
     /// Gọi sau khi đồng bộ thật thành công (để làm mới dữ liệu nếu cần).
@@ -33,10 +37,13 @@ pub fn SheetSyncModal(
     // Kết quả đang hiển thị: lúc đầu là bản xem trước, sau khi bấm "Đồng bộ" là kết quả thật.
     let shown = RwSignal::new(None::<SyncPreview>);
 
+    let is_banquet = kind == "banquet";
     let id_for_preview = source_id.clone();
     let preview = Action::new(move |_: &()| {
         let id = id_for_preview.clone();
-        async move { preview_sheet_sync(id).await }
+        async move {
+            if is_banquet { preview_banquet_sync(id).await } else { preview_sheet_sync(id).await }
+        }
     });
     // Tự xem trước ngay khi mở hộp thoại
     preview.dispatch(());
@@ -44,7 +51,9 @@ pub fn SheetSyncModal(
     let id_for_commit = source_id.clone();
     let commit = Action::new(move |_: &()| {
         let id = id_for_commit.clone();
-        async move { commit_sheet_sync(id).await }
+        async move {
+            if is_banquet { commit_banquet_sync(id).await } else { commit_sheet_sync(id).await }
+        }
     });
 
     Effect::new(move |_| match preview.value().get() {
@@ -148,7 +157,7 @@ fn PreviewBody(p: SyncPreview) -> impl IntoView {
         .into_any()
     };
 
-    let columns = {
+    let columns = (!p.columns.is_empty()).then(|| {
         let found: Vec<_> = p.columns.iter().filter(|c| !c.letter.is_empty()).cloned().collect();
         let missing: Vec<_> = p.columns.iter().filter(|c| c.letter.is_empty()).cloned().collect();
         let chips = found
@@ -172,7 +181,7 @@ fn PreviewBody(p: SyncPreview) -> impl IntoView {
                 {missing_view}
             </div>
         }
-    };
+    });
 
     let unsaved = (!p.unsaved_columns.is_empty()).then(|| {
         let items = p
@@ -264,10 +273,16 @@ fn PreviewBody(p: SyncPreview) -> impl IntoView {
         }
     });
 
+    let is_banquet = p.kind == "banquet";
     let not_in_sheet = (!p.not_in_sheet.is_empty()).then(|| {
         let text = p.not_in_sheet.join(", ");
+        let title = if is_banquet {
+            format!("Có trong ứng dụng nhưng không còn trong sheet ({}): SẼ BỊ XÓA khi đồng bộ", p.not_in_sheet_total)
+        } else {
+            format!("Có trong ứng dụng nhưng không có trong sheet ({}): giữ nguyên", p.not_in_sheet_total)
+        };
         view! {
-            <Section title=format!("Có trong ứng dụng nhưng không có trong sheet ({}): giữ nguyên", p.not_in_sheet_total)>
+            <Section title=title>
                 <p class="break-words text-xs text-slate-300">{text}</p>
             </Section>
         }

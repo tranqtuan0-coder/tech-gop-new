@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::equipment::MutationResult;
 
-pub const KINDS: [&str; 3] = ["equipment", "maintenance_log", "repair_log"];
+pub const KINDS: [&str; 4] = ["equipment", "maintenance_log", "repair_log", "banquet"];
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SheetSourceItem {

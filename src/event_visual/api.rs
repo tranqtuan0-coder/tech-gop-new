@@ -154,10 +154,14 @@ pub async fn load_banquet_week(
     crate::event_visual::server::banquet::week_view_db(year, week).await
 }
 
-/// Đọc lại Google Sheet và lưu vào Neon (chỉ admin).
+/// Xem trước đồng bộ lịch Banquet từ một nguồn Google Sheet loại `banquet` (chỉ ADMIN). Không ghi gì.
 #[server(prefix = "/api/banquet")]
-pub async fn sync_banquet() -> Result<String, ServerFnError> {
-    crate::event_visual::server::auth::require_admin().await?;
-    let n = crate::event_visual::server::banquet::sync().await?;
-    Ok(format!("Đã đồng bộ {n} dòng"))
+pub async fn preview_banquet_sync(source_id: String) -> Result<crate::api::sheet_sync::SyncPreview, ServerFnError> {
+    crate::event_visual::server::banquet::run_for_source(source_id, false).await
+}
+
+/// Đồng bộ thật: đọc lại sheet, kiểm tra lại từ đầu rồi xóa và nạp lại bảng lịch Banquet (chỉ ADMIN).
+#[server(prefix = "/api/banquet")]
+pub async fn commit_banquet_sync(source_id: String) -> Result<crate::api::sheet_sync::SyncPreview, ServerFnError> {
+    crate::event_visual::server::banquet::run_for_source(source_id, true).await
 }

@@ -74,7 +74,7 @@ pub async fn run_rows(
     }
 }
 
-async fn fetch(src: &SheetSourceRow) -> Result<Vec<Vec<String>>, SyncError> {
+pub(crate) async fn fetch(src: &SheetSourceRow) -> Result<Vec<Vec<String>>, SyncError> {
     match sheets::fetch_values(&src.sheet_id, &src.sheet_range).await {
         Ok(rows) if rows.iter().all(|r| r.iter().all(|c| c.trim().is_empty())) => Err(SyncError::Blocked(
             sheets::user_message(&SheetError::Empty, &src.sheet_id, &src.sheet_range, None),

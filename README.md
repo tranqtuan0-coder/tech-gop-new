@@ -93,7 +93,7 @@ Mẹo tìm nhanh: trong VS Code bấm **Ctrl+P** gõ tên file để mở; trong
 ### Giao diện hiện tại
 
 - **Một thanh tiêu đề chung** (nền tối) ở mọi trang sau khi đăng nhập: logo, tên app, giờ (chỉ hiện trên màn hình rộng), tên người dùng (bấm vào để mở Cài đặt), Đăng xuất. **Không còn hiển thị "Kỳ" và ô chọn năm ở thanh này**: năm mặc định là năm hiện tại; trang nào cần đổi năm có ô chọn "Năm" riêng (xem mục 8). Code: `src/components/app_header.rs`.
-- **Menu chính**: TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ (chỉ quản trị viên). **Menu con** hiện dưới menu chính khi ở BẢO TRÌ (Tổng quan, Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử, Sửa chữa, Nhập / Xuất) và QUẢN TRỊ (Quét mail, Tài khoản & nhật ký). Chữ và thứ tự menu: `src/components/nav.rs`. **Trên điện thoại** (màn hình hẹp hơn 768 px) hai hàng menu này ẩn đi và thay bằng một thanh nằm ngang ở dòng cuối màn hình (mục 8).
+- **Menu chính**: TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ (chỉ quản trị viên). **Menu con** hiện dưới menu chính khi ở BẢO TRÌ (Tổng quan, Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử, Sửa chữa, Nhập / Xuất) và QUẢN TRỊ (các tab của Cài đặt: Tài khoản của tôi, Người dùng, 3 loại Nhật ký, **Nguồn dữ liệu**, Ứng dụng; chọn tab bằng `?tab=` trên đường dẫn, ví dụ `/settings?tab=sources`). Chữ và thứ tự menu: `src/components/nav.rs`. **Trên điện thoại** (màn hình hẹp hơn 768 px) hai hàng menu này ẩn đi và thay bằng một thanh nằm ngang ở dòng cuối màn hình (mục 8).
 - **Trang chủ** `/` nền tối. **Bảo trì, Lịch, Banquet, Quản trị** nền **trắng ấm** `#faf7f2`.
 - Màu phần Bảo trì: bảng `.theme-warm` trong `style/tailwind.css`. Màu phần Sự kiện: biến `--bg`, `--text`… trong `public/event-visual.css` (khối "giao diện sáng").
 - Trang Đăng nhập / Đổi mật khẩu giữ nền tối, không có thanh tiêu đề.
@@ -163,7 +163,7 @@ Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã
 | Tiêu đề / mô tả / dòng đáy 6 ô | `src/home/config.rs` (37–42) | vd `"PHỄU BẢO TRÌ NĂM"`, `"Số thiết bị và tỉ trọng từng nhóm"`, `"SẮP CÓ: TASK-091"` | sửa chữ trong ngoặc kép | Từng ô (đổi dòng đáy thì test có thể báo) |
 | Chữ "SẮP CÓ" giữa ô | `src/home/widgets.rs` (85) | `"SẮP CÓ"` | `"ĐANG XÂY DỰNG"` | 6 ô |
 | Mục menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) | `src/components/nav.rs` (10–14) | `label: "BẢO TRÌ"` | `label: "BẢO DƯỠNG"` (không đổi `href`) | Hàng menu chính ở mọi trang |
-| Mục menu con (BẢO TRÌ: Tổng quan, Thiết bị…; QUẢN TRỊ: Quét mail…) | `src/components/nav.rs` (28) | `label: "Lịch sử"` | `label: "Thực hiện"` (không đổi `href`) | Hàng menu con |
+| Mục menu con (BẢO TRÌ: Tổng quan, Thiết bị…) | `src/components/nav.rs` (28) | `label: "Lịch sử"` | `label: "Thực hiện"` (không đổi `href`) | Hàng menu con |
 | Tiêu đề tab trình duyệt | `src/app.rs` (52) | `<Title text="Quản lý bảo trì thiết bị"/>` | `<Title text="Kỹ thuật — Vận hành"/>` | Tên trên tab trình duyệt, mọi trang |
 | Tiêu đề lớn các trang Bảo trì | xem mục **5. Đổi chữ ở các trang khác** bên dưới | `title="Tổng quan"`… | | Từng trang |
 
@@ -282,7 +282,7 @@ Ví dụ đổi màu nền trang chủ: `bg-[#0a0f1c]` → `bg-[#0b1530]`.
 
 | Menu | Sửa ở |
 |---|---|
-| Chữ và đường dẫn: menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) và menu con (BẢO TRÌ, QUẢN TRỊ) | `src/components/nav.rs`: `SECTIONS` (dòng 9–15), `MAINTENANCE_SUB` (dòng 23–30), `ADMIN_SUB` (dòng 33–36) |
+| Chữ và đường dẫn: menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) và menu con (BẢO TRÌ) | `src/components/nav.rs`: `SECTIONS` (dòng 9–15), `MAINTENANCE_SUB` (dòng 23–30) |
 | Giao diện menu (màu, cỡ chữ, khối xiên) và thanh tiêu đề | `src/components/app_header.rs`: `MainMenu` (khoảng dòng 136), `SubMenu` (khoảng dòng 172), `TopRow` (khoảng dòng 38) |
 
 Cả hai hàng menu và thanh tiêu đề dùng chung cho **mọi trang** (trang chủ, Bảo trì, Lịch, Banquet, Quản trị).
@@ -355,7 +355,8 @@ Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.
 |---|---|---|
 | Thanh ứng dụng dưới cùng + danh sách chọn ứng dụng | `src/components/app_header.rs`, hàm `BottomNav` | Chỉ hiện dưới 768 px (`md:hidden`) |
 | Tên, chữ, biểu tượng và thứ tự các ứng dụng | `src/components/nav.rs`, mảng `SECTIONS` (`label`, `icon`) | Không đổi `href` |
-| Các mục con (hàng tab bên phải nút) | `src/components/nav.rs`, `MAINTENANCE_SUB`, `ADMIN_SUB` | Chữ `label` sửa tự do |
+| Các mục con (hàng tab bên phải nút) | `src/components/nav.rs`, `MAINTENANCE_SUB` | Chữ `label` sửa tự do. QUẢN TRỊ không có mục con |
+| Tab của Cài đặt = hàng menu con dưới QUẢN TRỊ (Tài khoản của tôi, Người dùng, 3 Nhật ký, Nguồn dữ liệu, Ứng dụng) | `src/components/nav.rs`: `SETTINGS_TABS` (chữ + khóa `?tab=`) và `src/pages/settings.rs`: khối `match` theo khóa | Đổi chữ tab: sửa `label`. Thêm tab: thêm một dòng vào `SETTINGS_TABS` (đổi số phần tử `[SubItem; 7]`) và một nhánh `match` cùng khóa. Tab Nguồn dữ liệu: `src/components/settings_sources.rs` (Google Sheet + Mail), panel Mail: `settings_mail.rs` |
 | Biểu tượng | `src/components/icons.rs`, `IconKind` | Thêm biểu tượng mới: thêm một dòng vào `IconKind` và đường vẽ tương ứng |
 | Thanh tiêu đề mỏng (logo, giờ, tên, Đăng xuất) | `src/components/app_header.rs`, hàm `TopRow` | |
 | Menu ngang trên máy tính | `MainMenu`, `SubMenu` (cùng file) | Ẩn trên điện thoại (`hidden … md:flex`) |
@@ -365,7 +366,7 @@ Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.
 | Danh sách năm và năm mặc định | `src/state.rs`: `YEARS`, `current_year()` | Mặc định = năm hiện tại theo giờ Việt Nam |
 | Thanh tab Cài đặt, kéo ngang được | `src/components/segmented.rs`, `Segmented` | Quá bề ngang màn hình thì vuốt ngang |
 | Bảng thiết bị ↔ thẻ trên điện thoại | `src/components/equipment_table.rs` | |
-| Vòng tròn tải chậm | `src/components/slow_hint.rs` + khối `.slow-spinner` trong `style/tailwind.css` | Mặc định hiện sau 2000 ms (`after_ms`) |
+| Vòng tròn tải chậm (chỉ MỘT vòng cho cả ứng dụng) | `src/components/slow_hint.rs`: `SlowSpinner` vẽ vòng (đặt một lần trong `app.rs`), `SlowHint` đặt ở nơi chờ dữ liệu và chỉ báo về bộ đếm; kiểu dáng `.slow-spinner` trong `style/tailwind.css` | Mặc định hiện sau 2000 ms (`after_ms`). Đừng vẽ `.slow-spinner` bên trong khung có `backdrop-blur`: vòng sẽ bị kẹt vào góc khung |
 
 **Cách đổi giao diện (ví dụ):**
 - **Đổi chữ hoặc thứ tự ứng dụng trong thanh dưới:** sửa `label` trong `SECTIONS` ở `nav.rs`. Thanh trên máy tính dùng chung mảng này nên đổi một chỗ là đổi cả hai.
@@ -380,9 +381,9 @@ Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.
 
 Mọi chỉnh sửa dùng quy trình ở mục 6 (xem kết quả, hoàn tác, giữ lại). Để xem đúng giao diện điện thoại ngay trên máy: mở trang trong Chrome, bấm **F12**, bấm biểu tượng điện thoại / máy tính bảng (Toggle device toolbar) rồi chọn cỡ máy.
 
-## Nguồn Google Sheet (Cài đặt) — hướng dẫn sử dụng
+## Nguồn dữ liệu (Cài đặt) — hướng dẫn sử dụng
 
-Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**, **lịch sử bảo trì** và **sửa chữa**, rồi kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
+Tab này là nơi **duy nhất** lấy dữ liệu vào ứng dụng, chia hai nhóm: **Google Sheet** (danh sách thiết bị, lịch sử bảo trì, sửa chữa và **lịch Banquet**) và **Mail** (quét hộp thư lấy phiếu lịch tiệc, nút "Quét ngay" và "Quét mail mới (3 ngày gần đây)"). Các trang Lịch và Banquet không còn nút đồng bộ / làm mới, chỉ để xem. Phần dưới nói về nhóm Google Sheet: khai báo các file, kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
 
 **Chuẩn bị một lần (người cài đặt hệ thống):**
 - Trên Render đã có biến `GOOGLE_SA_KEY_JSON` (khóa Service Account). Thiếu khóa thì đầu tab hiện khung vàng báo chưa đọc được khóa.
@@ -390,10 +391,10 @@ Dùng để khai báo các file Google Sheet chứa **danh sách thiết bị**,
 - Mỗi file phải là **Google Sheet gốc**. File Excel (.xlsx) tải lên Drive thì mở ra, chọn Tệp → Lưu dưới dạng Google Trang tính, rồi dùng file mới.
 
 **Cách thêm một nguồn:**
-1. Vào **Cài đặt → Nguồn Google Sheet**. Đầu tab có khung ghi **email Service Account** (bôi đen để chép).
+1. Vào **QUẢN TRỊ → Nguồn dữ liệu**. Đầu tab có khung ghi **email Service Account** (bôi đen để chép).
 2. Mở file Google Sheet → **Chia sẻ** → thêm email đó với quyền **Người xem (Viewer)**.
 3. Bấm **+ Thêm nguồn** và điền:
-   - **Loại dữ liệu:** Danh sách thiết bị / Lịch sử bảo trì / Sửa chữa.
+   - **Loại dữ liệu:** Danh sách thiết bị / Lịch sử bảo trì / Sửa chữa / Lịch Banquet. Lịch Banquet đọc theo **vị trí cột** (C = ngày, D = giờ, E = sự kiện, F = số khách, G = sảnh), không theo tên tiêu đề; mỗi lần đồng bộ **thay toàn bộ** lịch Banquet bằng nội dung sheet, nên hộp xem trước liệt kê rõ những dòng sẽ bị xóa.
    - **Nhãn:** tên gọi tự đặt, không trùng nhãn khác (tối đa 60 ký tự).
    - **ID hoặc đường link:** dán nguyên link `https://docs.google.com/spreadsheets/d/…` hoặc chỉ phần ID.
    - **Tên tab / vùng đọc:** `A:Z` (tab đầu tiên) hoặc ghi rõ tên tab, ví dụ `Sheet1!A:Z`. Tên tab có dấu cách thì ghi trong dấu nháy đơn, ví dụ `'Danh sách'!A:Z`.
@@ -452,6 +453,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-12 | — | QUẢN TRỊ, /settings, /events, /events/banquet | Thanh tab Cài đặt lên hàng menu con dưới QUẢN TRỊ (chọn tab bằng `?tab=`); tab "Nguồn Google Sheet" đổi tên **Nguồn dữ liệu**, chia nhóm Google Sheet và Mail; Lịch Banquet thành một nguồn Google Sheet quản lý như thiết bị, đồng bộ có hộp xem trước (migration 0013); quét mail chuyển vào nhóm Mail; bỏ nút ⟳ LÀM MỚI ở Lịch và ⟳ ĐỒNG BỘ ở Banquet; `/events/admin` chuyển về Cài đặt; chỉ còn một vòng tròn tải | `src/pages/settings.rs`, `src/components/{nav,app_header,settings_sources,settings_mail,settings_sheets,sheet_sync_modal,slow_hint}.rs`, `src/event_visual/{app,api}.rs`, `src/event_visual/server/banquet.rs`, `migrations/0013_banquet_source.sql` | Đăng nhập ADMIN → QUẢN TRỊ: hàng tab dưới menu; Nguồn dữ liệu có nhóm Google Sheet (thẻ Lịch Banquet) và Mail; /events và /events/banquet không còn nút đồng bộ |
 | 2026-12-12 | — | mọi trang, nhất là điện thoại | Trang chủ `/` lại là Tổng quan, hub ứng dụng ở `/apps`; điện thoại có thanh ngang ở dòng cuối với nút dropdown chọn ứng dụng + mục con vuốt ngang; bỏ "Kỳ" và ô chọn năm khỏi thanh trên (mặc định năm hiện tại, ô "Năm" riêng ở từng trang cần năm); tiêu đề trang gọn; trang Thiết bị dạng thẻ; vòng tròn tải góc phải dưới; thanh tab Cài đặt kéo ngang; nhãn "Mã tài sản" | `src/components/{app_header,nav,icons,year_select,segmented,page,layout,equipment_table,equipment_form,slow_hint}.rs`, `src/pages/equipment_detail.rs`, `src/state.rs`, `src/app.rs`, `style/tailwind.css` | Chrome F12 → chế độ điện thoại (390 px): thanh dưới có nút ứng dụng, không tràn ngang; máy tính: không thấy thanh dưới |
 | 2026-12-11 | TASK-104 | /settings, tab "Nguồn Google Sheet" (chỉ ADMIN) | Màn hình quản lý 3 loại nguồn Google Sheet: hiện email Service Account để chia sẻ sheet, thêm/sửa (dán ID hoặc link), bật/tắt, xoá, nút "Kiểm tra kết nối" (cả khi chưa lưu) kèm tiêu đề cột và dòng mẫu. Báo riêng khi Google Sheets API chưa bật và khi file là .xlsx; kiểm tra chỉ đọc thử vài dòng đầu thay vì cả vùng | `src/components/settings_sheets.rs`, `src/pages/settings.rs`, `src/server/sheets.rs`, `src/api/sheet_sources.rs` | Vào Cài đặt → Nguồn Google Sheet, thêm 3 nguồn, chia sẻ sheet cho email hiện ở đầu tab rồi bấm Kiểm tra kết nối |
 | 2026-12-10 | TASK-103 | (nền, chưa có giao diện) | Bảng `sheet_sources` (migration 0009) lưu 3 loại nguồn Google Sheet cho dữ liệu bảo trì; code đọc Google tách ra `server/sheets.rs` (BANQUET dùng lại, hành vi giữ nguyên); 7 hàm ADMIN thêm/sửa/bật-tắt/xoá/kiểm tra kết nối (trả tiêu đề cột + 3 dòng mẫu); lời báo lỗi dễ hiểu; file SQL cho Neon. Chưa ghi dữ liệu bảo trì nào | `migrations/0009_sheet_sources.sql`, `src/server/{sheets,sheet_sources}.rs`, `src/api/sheet_sources.rs`, `src/event_visual/server/banquet.rs`, `docs/sql/sheet_sources.sql` | Chạy từng khối trong `docs/sql/sheet_sources.sql` trên Neon (khối 1 xem danh sách); "⟳ ĐỒNG BỘ" ở /events/banquet vẫn chạy như cũ |

@@ -53,6 +53,7 @@ pub const APPS: &[AppDef] = &[
         name: "Quét mail",
         description: "Quét hộp thư để tạo sự kiện.",
         icon: "✉",
+        // Đường dẫn cũ vẫn thuộc app "mail" (luật chặn theo app); trang này chuyển hướng tới Cài đặt → Nguồn dữ liệu.
         href: "/events/admin",
         default_roles: &["ADMIN"],
     },
@@ -188,7 +189,8 @@ pub const FEATURE_FNS: &[(&str, &str)] = &[
     ("get_stage", "events.stage"),
     ("load_banquet", "banquet.view"),
     ("load_banquet_week", "banquet.view"),
-    ("sync_banquet", "banquet.sync"),
+    ("preview_banquet_sync", "banquet.sync"),
+    ("commit_banquet_sync", "banquet.sync"),
     ("scan_mail", "mail.scan"),
     ("refresh_mail", "mail.refresh"),
 ];

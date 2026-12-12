@@ -17,8 +17,8 @@ pub const SECTIONS: [Section; 5] = [
     Section { label: "BẢO TRÌ", href: "/dashboard", admin_only: false, app: Some("maintenance"), icon: IconKind::Equipment },
     Section { label: "LỊCH", href: "/events", admin_only: false, app: Some("events"), icon: IconKind::CalendarMonth },
     Section { label: "BANQUET", href: "/events/banquet", admin_only: false, app: Some("banquet"), icon: IconKind::Banquet },
-    // Gồm cả Cài đặt (phần lõi, luôn có) nên không gắn với app nào; mục "Quét mail" bên trong tự lọc theo app.
-    Section { label: "QUẢN TRỊ", href: "/events/admin", admin_only: true, app: None, icon: IconKind::Settings },
+    // Quản trị = Cài đặt (phần lõi, luôn có): người dùng, nhật ký, nguồn Google Sheet, quét mail, ứng dụng đều là các tab trong /settings.
+    Section { label: "QUẢN TRỊ", href: "/settings", admin_only: true, app: None, icon: IconKind::Settings },
 ];
 
 pub struct SubItem {
@@ -37,11 +37,37 @@ pub const MAINTENANCE_SUB: [SubItem; 7] = [
     SubItem { label: "Nhập / Xuất", href: "/import-export" },
 ];
 
-/// Sub menu shown under QUẢN TRỊ (admins only).
-pub const ADMIN_SUB: [SubItem; 2] = [
-    SubItem { label: "Quét mail", href: "/events/admin" },
-    SubItem { label: "Tài khoản & nhật ký", href: "/settings" },
+/// Hàng menu con của QUẢN TRỊ (chỉ ADMIN) = các tab của trang Cài đặt. Tab được chọn theo `?tab=<khóa>` trên URL
+/// nên đường dẫn mở thẳng được một tab, và menu trên máy tính lẫn thanh dưới điện thoại dùng chung danh sách này.
+pub const SETTINGS_TABS: [SubItem; 7] = [
+    SubItem { label: "Tài khoản của tôi", href: "/settings?tab=account" },
+    SubItem { label: "Người dùng", href: "/settings?tab=users" },
+    SubItem { label: "Nhật ký thay đổi", href: "/settings?tab=audit" },
+    SubItem { label: "Nhật ký tải dữ liệu", href: "/settings?tab=exports" },
+    SubItem { label: "Nhật ký đăng nhập", href: "/settings?tab=logins" },
+    SubItem { label: "Nguồn dữ liệu", href: "/settings?tab=sources" },
+    SubItem { label: "Ứng dụng", href: "/settings?tab=apps" },
 ];
+
+/// Tab mặc định khi URL không có `?tab=` hoặc khóa không hợp lệ.
+pub const DEFAULT_SETTINGS_TAB: &str = "users";
+
+/// Khóa tab hợp lệ (một trong `SETTINGS_TABS`), hoặc tab mặc định.
+pub fn settings_tab_key(tab: Option<&str>) -> &'static str {
+    SETTINGS_TABS
+        .iter()
+        .filter_map(|t| t.href.split_once("?tab=").map(|(_, k)| k))
+        .find(|k| Some(*k) == tab)
+        .unwrap_or(DEFAULT_SETTINGS_TAB)
+}
+
+/// Mục con có đang được chọn không. Mục dạng `/settings?tab=...` so cả khóa tab; mục thường chỉ so đường dẫn.
+pub fn sub_item_active(path: &str, tab: Option<&str>, it: &SubItem) -> bool {
+    match it.href.split_once("?tab=") {
+        Some((base, key)) => is_active(path, base) && settings_tab_key(tab) == key,
+        None => is_active(path, it.href),
+    }
+}
 
 /// Index into `SECTIONS` of the area a path belongs to (None for /login etc.).
 pub fn active_section(path: &str) -> Option<usize> {
@@ -72,7 +98,7 @@ pub fn active_section(path: &str) -> Option<usize> {
 pub fn sub_items(section: Option<usize>) -> &'static [SubItem] {
     match section {
         Some(1) => &MAINTENANCE_SUB,
-        Some(4) => &ADMIN_SUB,
+        Some(4) => &SETTINGS_TABS,
         _ => &[],
     }
 }
@@ -124,9 +150,24 @@ mod tests {
     }
 
     #[test]
+    fn settings_tab_selection() {
+        assert_eq!(settings_tab_key(None), "users");
+        assert_eq!(settings_tab_key(Some("sources")), "sources");
+        assert_eq!(settings_tab_key(Some("khong-co")), "users");
+        let sources = &SETTINGS_TABS[5];
+        assert!(sub_item_active("/settings", Some("sources"), sources));
+        assert!(!sub_item_active("/settings", None, sources));
+        assert!(sub_item_active("/settings", None, &SETTINGS_TABS[1]));
+        assert!(!sub_item_active("/dashboard", Some("sources"), sources));
+        assert!(sub_item_active("/dashboard", None, &MAINTENANCE_SUB[0]));
+    }
+
+    #[test]
     fn sub_menus() {
         assert_eq!(sub_items(Some(1)).len(), 7);
-        assert_eq!(sub_items(Some(4)).len(), 2);
+        // QUẢN TRỊ: hàng menu con là các tab của /settings
+        assert_eq!(SECTIONS[4].href, "/settings");
+        assert_eq!(sub_items(Some(4)).len(), 7);
         for i in [Some(0), Some(2), Some(3), None] {
             assert!(sub_items(i).is_empty());
         }
