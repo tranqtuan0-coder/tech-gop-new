@@ -30,6 +30,20 @@ pub struct UpcomingItem {
     pub week_label: String,
 }
 
+/// Thiết bị có kỳ đã đến hạn trong năm đang chọn mà chưa có bản ghi thực hiện trong kỳ đó.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OverdueItem {
+    pub code: String,
+    pub name: String,
+    pub group_name: String,
+    /// Ngày đến hạn ĐẦU TIÊN chưa thực hiện, dạng dd/mm/yyyy.
+    pub due_label: String,
+    /// Số ngày từ ngày đó đến hôm nay.
+    pub days_late: i64,
+    /// Số kỳ đã đến hạn mà chưa thực hiện (trong năm đang chọn).
+    pub periods: i64,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RecentItem {
     pub summary: Option<String>,
@@ -52,6 +66,10 @@ pub struct DashboardData {
     /// 12 phần tử: số thiết bị có ngày đã bảo trì hoặc đến kỳ trong từng tháng (kế hoạch tự tính).
     pub monthly_plan: Vec<i64>,
     pub upcoming: Vec<UpcomingItem>,
+    /// Quá hạn trong năm đang chọn: trễ lâu nhất trước, tối đa 8 thiết bị.
+    pub overdue: Vec<OverdueItem>,
+    /// Tổng số thiết bị quá hạn trong năm đang chọn (kể cả những thiết bị không nằm trong `overdue`).
+    pub overdue_total: i64,
     pub recent: Vec<RecentItem>,
 }
 
@@ -159,6 +177,29 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
         })
         .collect();
 
+    // Quá hạn: thiết bị có kỳ trong năm đang chọn đã đến hạn (trước hôm nay) mà kỳ đó chưa có thực hiện.
+    // Cùng quy tắc với ô "Quá hạn" của Kế hoạch năm (`PlanCell::Due { overdue: true }`).
+    let year_ranges = plan::month_ranges(year);
+    let mut late: Vec<(Vec<NaiveDate>, &plan::Computed)> = year_items
+        .iter()
+        .map(|c| (plan::overdue_dues(&c.device, &year_ranges, today), c))
+        .filter(|(dues, _)| !dues.is_empty())
+        .collect();
+    late.sort_by(|a, b| a.0[0].cmp(&b.0[0]).then_with(|| a.1.device.code.cmp(&b.1.device.code)));
+    let overdue_total = late.len() as i64;
+    let overdue = late
+        .into_iter()
+        .take(8)
+        .map(|(dues, c)| OverdueItem {
+            code: c.device.code.clone(),
+            name: c.device.name.clone(),
+            group_name: c.device.group_name.clone(),
+            due_label: plan::fmt_full(dues[0]),
+            days_late: (today - dues[0]).num_days(),
+            periods: dues.len() as i64,
+        })
+        .collect();
+
     Ok(DashboardData {
         year,
         month,
@@ -172,6 +213,8 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
         week_plan,
         monthly_plan,
         upcoming,
+        overdue,
+        overdue_total,
         recent,
     })
 }

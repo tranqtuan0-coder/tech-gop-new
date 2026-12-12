@@ -407,6 +407,7 @@ Mọi chỉnh sửa dùng quy trình ở mục 6 (xem kết quả, hoàn tác, g
 | Tên mục lọc Trạng thái | `src/pages/annual.rs`, `src/pages/monthly.rs` (mảng `STATUS_OPTIONS`) |
 | Thẻ "Cần bảo trì" ở Tổng quan | `src/components/cards.rs` (`PlanLines`), `src/pages/dashboard.rs` |
 | Mục "Sắp đến hạn" (30 ngày tới) | `src/api/dashboard.rs` (`horizon`) |
+| Thẻ "Quá hạn" ở trang chủ (kỳ trong năm đang chọn đã đến hạn mà chưa thực hiện; hiện 3 dòng, trễ lâu nhất trước) | `src/server/auto_plan.rs` (`overdue_dues`), `src/api/dashboard.rs` (`overdue`), `src/pages/dashboard.rs` (`overdue_list`), `src/home/blocks.rs` |
 | Nội dung file xuất | `src/server/export/data.rs` (`annual`, `monthly`) |
 
 **Việc không còn dùng nữa.** Các bảng cũ `maintenance_plans`, `plan_months`, `maintenance_schedules`, `maintenance_executions` vẫn nằm trong database (dữ liệu nhập tay cũ) nhưng không còn được đọc hay hiển thị ở đâu. Trang Lịch sử, ba thẻ công việc ở Tổng quan, Nhập / Xuất và file xuất Lịch sử đều đã chuyển sang dùng Lịch sử bảo trì (bảng `maintenance_log_entries`).
@@ -500,6 +501,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
+| 2026-12-12 | — | / (trang chủ); Kế hoạch năm, Lịch tháng, Lịch sử | Thêm thẻ **Quá hạn** dưới "Sắp đến hạn" ở trang chủ (mã, tên, ngày đến hạn đầu tiên chưa thực hiện, số ngày trễ, số kỳ); dòng lịch sử có ngày sau hôm nay giờ được tính là đã thực hiện (bỏ nhãn vàng "chưa tính vào kế hoạch") | `src/server/auto_plan.rs`, `src/api/dashboard.rs`, `src/pages/dashboard.rs`, `src/home/blocks.rs`, `src/components/history_table.rs`, `src/server/history.rs`, `src/api/history.rs` | Trang chủ: thẻ Quá hạn liệt kê thiết bị có kỳ quá hạn trong năm đang chọn; nhập lịch sử ngày mai (qua Google Sheet) thì ô tháng đó hiện ngày, không phải X |
 | 2026-12-12 | — | mọi trang (nhất là `/`, `/dashboard`, `/equipment`, `/settings`, `/apps`) | Sửa lỗi vòng xoay "đang tải" hiện mãi ở góc phải dưới dù dữ liệu đã có (không liên quan Neon, không có yêu cầu mạng nào): vòng xoay giờ chỉ hiện khi khung xương thật sự nằm trên màn hình ≥ 2 giây và tắt ngay khi hết | `src/components/slow_hint.rs`, `src/components/equipment_table.rs`, `src/app.rs` | Mở `/`, `/equipment`, `/dashboard` rồi chờ 10 giây: không có vòng xoay; làm chậm server thì vòng hiện sau 2 giây và tắt khi có dữ liệu |
 | 2026-12-12 | — | /settings | Bỏ tiêu đề "Cài đặt" và dòng mô tả ở đầu trang Cài đặt (tên trang đã có ở menu) | `src/pages/settings.rs`, `src/components/settings_sources.rs` | Mở Cài đặt → Nguồn dữ liệu: không còn tiêu đề "Cài đặt" và "Google Sheet", chỉ còn dòng mô tả; nhóm Mail vẫn có tiêu đề để tách nhóm |
 | 2026-12-12 | — | /dashboard, / (khối Sắp đến hạn); mọi trang | "Sắp đến hạn" chỉ liệt kê thiết bị đến hạn trong 30 ngày tới (bỏ các thiết bị đã quá hạn, vì đã có thẻ "Trễ hạn"); bộ nhớ đệm phiên 10 giây; tiêu đề Server-Timing và log yêu cầu chậm | `src/api/dashboard.rs`, `src/server/auth/session.rs`, `src/server/timing.rs` | Tổng quan: khối Sắp đến hạn chỉ có dòng "Đến hạn ..."; DevTools → Network → một yêu cầu → Timing có dòng "app" |

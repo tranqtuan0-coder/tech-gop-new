@@ -122,6 +122,49 @@ pub fn upcoming_list(items: Vec<crate::api::dashboard::UpcomingItem>) -> AnyView
     }
 }
 
+/// Danh sách "Quá hạn" (trang chủ): thiết bị có kỳ đã đến hạn mà chưa có thực hiện. `total` là số thiết bị quá hạn thật sự,
+/// có thể lớn hơn số dòng đang hiện.
+pub fn overdue_list(items: Vec<crate::api::dashboard::OverdueItem>, total: i64) -> AnyView {
+    if items.is_empty() {
+        return view! { <p class="py-10 text-center text-sm text-slate-500">"Không có thiết bị nào quá hạn."</p> }.into_any();
+    }
+    let more = total - items.len() as i64;
+    let rows = items
+        .into_iter()
+        .map(|item| {
+            let href = format!("/equipment/{}", item.code);
+            let late = if item.periods > 1 {
+                format!("Trễ {} ngày · {} kỳ", item.days_late, item.periods)
+            } else {
+                format!("Trễ {} ngày", item.days_late)
+            };
+            view! {
+                <li class="flex items-start justify-between gap-3 py-3">
+                    <div class="min-w-0">
+                        <a href=href class="font-mono text-xs text-cyan-300 hover:text-cyan-200">{item.code}</a>
+                        <p class="truncate text-sm text-slate-100">{item.name}</p>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        <p class="text-xs text-slate-300">{format!("Đến hạn {}", item.due_label)}</p>
+                        <span class="mt-1 inline-block rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300">
+                            {late}
+                        </span>
+                    </div>
+                </li>
+            }
+        })
+        .collect_view();
+    view! {
+        <ul class="divide-y divide-white/5">{rows}</ul>
+        {(more > 0).then(|| view! {
+            <p class="border-t border-white/5 pt-3 text-center text-xs text-slate-500">
+                {format!("Còn {more} thiết bị quá hạn khác")}
+            </p>
+        })}
+    }
+    .into_any()
+}
+
 /// Danh sách "Hoạt động gần đây" (dùng ở Tổng quan và trang chủ).
 pub fn recent_list(items: Vec<crate::api::dashboard::RecentItem>) -> AnyView {
     if items.is_empty() {

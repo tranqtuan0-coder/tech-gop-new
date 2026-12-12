@@ -128,6 +128,21 @@ pub fn compute_cells(device: &Device, ranges: &[(NaiveDate, NaiveDate)], today: 
         .collect()
 }
 
+/// Các ngày đến hạn đã qua (trước `today`) mà kỳ chứa ngày đó chưa có bản ghi thực hiện, theo thứ tự thời gian.
+/// Đúng các ô `PlanCell::Due { overdue: true }` của `compute_cells` (một ngày cho mỗi ô).
+pub fn overdue_dues(device: &Device, ranges: &[(NaiveDate, NaiveDate)], today: NaiveDate) -> Vec<NaiveDate> {
+    let (Some(first), Some(last_range), Some(last)) = (ranges.first(), ranges.last(), device.last) else {
+        return Vec::new();
+    };
+    let dues = due_dates(last, device.frequency_months, first.0, last_range.1);
+    ranges
+        .iter()
+        .filter(|(start, end)| !device.dates.iter().any(|d| d >= start && d <= end))
+        .filter_map(|(start, end)| dues.iter().find(|d| *d >= start && *d <= end).copied())
+        .filter(|due| *due < today)
+        .collect()
+}
+
 pub fn compute(devices: Vec<Device>, ranges: &[(NaiveDate, NaiveDate)], today: NaiveDate) -> Vec<Computed> {
     devices
         .into_iter()
@@ -413,6 +428,27 @@ mod tests {
         let device = dev(1, Some(d(2026, 12, 13)), &[d(2026, 12, 13)]);
         let cells = compute_cells(&device, &month_ranges(2026), today);
         assert!(matches!(&cells[11], PlanCell::Done { label, .. } if label == "13/12"));
+    }
+
+    #[test]
+    fn overdue_dues_match_overdue_cells() {
+        let today = d(2026, 12, 12);
+        // 3 tháng/lần từ 03/06/2025: đến hạn 03/09/2025, 03/12/2025, 03/03, 03/06, 03/09, 03/12/2026, chưa làm gì trong 2026
+        let device = dev(3, Some(d(2025, 6, 3)), &[]);
+        let ranges = month_ranges(2026);
+        let dues = overdue_dues(&device, &ranges, today);
+        assert_eq!(dues, vec![d(2026, 3, 3), d(2026, 6, 3), d(2026, 9, 3), d(2026, 12, 3)]);
+        let cells = compute_cells(&device, &ranges, today);
+        assert_eq!(cells.iter().filter(|c| matches!(c, PlanCell::Due { overdue: true, .. })).count(), dues.len());
+        // Có thực hiện trong tháng 6 thì kỳ 03/06 không còn quá hạn
+        let device = dev(3, Some(d(2025, 6, 3)), &[d(2026, 6, 20)]);
+        let after = overdue_dues(&device, &ranges, today);
+        assert!(!after.contains(&d(2026, 6, 3)));
+        // Đến hạn đúng hôm nay chưa tính là quá hạn
+        let t = d(2026, 12, 3);
+        assert!(overdue_dues(&dev(3, Some(d(2025, 6, 3)), &[]), &ranges, t).iter().all(|x| *x < t));
+        // Chưa có lịch sử: không có gì để tính
+        assert!(overdue_dues(&dev(3, None, &[]), &ranges, today).is_empty());
     }
 
     #[test]

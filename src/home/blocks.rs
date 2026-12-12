@@ -13,7 +13,7 @@ use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
 use crate::components::icons::Icon;
 use crate::components::year_select::YearSelect;
 use crate::event_visual::api::{load_week, upcoming_banquet, EventSummary};
-use crate::pages::dashboard::{recent_list, upcoming_list};
+use crate::pages::dashboard::{overdue_list, recent_list, upcoming_list};
 use crate::state::AppState;
 
 const NOT_LOADED: &str = "Không tải được dữ liệu.";
@@ -132,8 +132,12 @@ fn OverviewBlocks(data: Resource<Result<Option<DashboardData>, ServerFnError>>) 
                         } else {
                             format!("Tháng {month}/{year} chưa có lượt bảo trì nào (cần thiết bị có tần suất và lịch sử bảo trì)")
                         };
-                        // Trang chủ chỉ liệt kê 5 thiết bị gần hạn nhất; danh sách đầy đủ ở Bảo trì → Tổng quan
-                        let upcoming: Vec<_> = d.upcoming.iter().take(5).cloned().collect();
+                        // Trang chủ xếp "Sắp đến hạn" và "Quá hạn" chồng nhau cạnh biểu đồ: mỗi thẻ 3 dòng cho vừa chiều cao
+                        // biểu đồ (ảnh mẫu đã duyệt). Danh sách đầy đủ ở Bảo trì → Tổng quan.
+                        let upcoming: Vec<_> = d.upcoming.iter().take(3).cloned().collect();
+                        let overdue: Vec<_> = d.overdue.iter().take(3).cloned().collect();
+                        let overdue_total = d.overdue_total;
+                        let year_label = d.year;
                         view! {
                             <KpiRow data=d />
                             <div class="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
@@ -145,9 +149,17 @@ fn OverviewBlocks(data: Resource<Result<Option<DashboardData>, ServerFnError>>) 
                                         <BarChart counts=counts labels=labels sub_labels=ranges selected=current empty_message=empty />
                                     </ChartCard>
                                 </div>
-                                <ChartCard title="Sắp đến hạn" subtitle="Đến hạn trong 30 ngày tới">
-                                    {upcoming_list(upcoming)}
-                                </ChartCard>
+                                <div class="flex flex-col gap-3 sm:gap-4">
+                                    <ChartCard title="Sắp đến hạn" subtitle="Đến hạn trong 30 ngày tới">
+                                        {upcoming_list(upcoming)}
+                                    </ChartCard>
+                                    <ChartCard
+                                        title="Quá hạn"
+                                        subtitle=format!("Kỳ bảo trì năm {year_label} đã đến hạn mà chưa có thực hiện")
+                                    >
+                                        {overdue_list(overdue, overdue_total)}
+                                    </ChartCard>
+                                </div>
                             </div>
                         }
                         .into_any()
