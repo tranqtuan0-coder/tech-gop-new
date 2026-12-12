@@ -75,8 +75,6 @@ pub struct HistoryItem {
     pub origin: String,
     /// ID có trong danh sách thiết bị đang quản lý?
     pub known: bool,
-    /// Ngày sau hôm nay: chưa được tính là đã bảo trì.
-    pub future: bool,
     /// Chỉ ở dòng gần nhất của thiết bị có tần suất: ngày bảo trì gần nhất + tần suất (dd/mm/yyyy). Rỗng = không có.
     pub next_due: String,
     pub next_overdue: bool,

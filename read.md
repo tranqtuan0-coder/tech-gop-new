@@ -288,7 +288,7 @@ Kế hoạch năm và Lịch tháng **không còn là dữ liệu nhập tay**. 
 - Kiểu dữ liệu dùng chung nằm ở `src/api/plan.rs` (`PlanCell`, `PlanStats`, mã trạng thái lọc).
 - Hàm server còn lại cho phần này: `list_annual_plan`, `list_monthly_grid`, `month_calendar`, `dashboard_data` (số thẻ, biểu đồ, Sắp đến hạn = kỳ kế tiếp rơi vào từ hôm nay đến 30 ngày tới; thiết bị đã quá hạn KHÔNG nằm ở đây mà tính vào thẻ "Trễ hạn"), `get_equipment_detail` (khung Kế hoạch bảo trì); file xuất `export/annual`, `export/monthly`.
 - Đã XÓA: `save_annual_plan`, `copy_annual_plan`, `preview_copy_plan`, `save_monthly_schedule`, `reconcile_month` và hai tính năng `maintenance.annual_edit`, `maintenance.monthly_edit`. `server/annual.rs`, `server/monthly.rs` bị xóa.
-- Chỉ tính các dòng lịch sử có ngày **<= hôm nay** (giờ Việt Nam) cho "đã bảo trì" và "ngày bảo trì gần nhất"; dòng ngày tương lai bị bỏ qua (nhưng vẫn liệt kê ở trang Lịch sử, màu vàng).
+- Mọi dòng lịch sử có ngày đều được tính là "đã bảo trì" và là "ngày bảo trì gần nhất", kể cả ngày sau hôm nay (người dùng yêu cầu 12/12/2026: có ngày là tính). Thêm tay và nhập file CSV vẫn từ chối ngày sau hôm nay; dòng từ Google Sheet thì nhận như đã nhập.
 - Tuần của Lịch tháng: `weeks_in_month(year, month)` (mọi tuần thứ Hai–Chủ nhật có ngày trong tháng) và `auto_plan::week_ranges(weeks, year, month)` cắt mỗi tuần theo ranh giới tháng, nên một ngày chỉ nằm ở tháng của nó. `weeks_of_month` (quy tắc ngày thứ Năm) không còn dùng cho kế hoạch.
 - Test: 12 test đơn vị trong `auto_plan.rs` (có đúng ví dụ 01/01 + 6 tháng = 01/07) và `tests/auto_plan_pg.rs` (PostgreSQL thật: khớp ID hoa/thường, trùng ngày, thiết bị ẩn, không tần suất, lọc nhóm/tìm kiếm).
 

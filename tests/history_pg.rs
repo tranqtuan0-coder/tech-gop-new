@@ -149,7 +149,7 @@ async fn history_against_postgres() {
     let unknown = all.items.iter().find(|i| i.code == "A0099").unwrap();
     assert!(!unknown.known && unknown.next_due.is_empty());
     let manual = all.items.iter().find(|i| i.origin == "manual").unwrap();
-    assert!(manual.deletable && manual.known && !manual.future);
+    assert!(manual.deletable && manual.known);
     // Tìm kiếm / nguồn
     let only_file = history::list(&pool, year, &HistoryFilter { origin: "file".into(), ..Default::default() }, today).await.unwrap();
     assert_eq!(only_file.total, 3);

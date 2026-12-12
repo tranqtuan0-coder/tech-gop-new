@@ -225,8 +225,8 @@ pub fn devices_per_cell(items: &[Computed], cell_count: usize) -> Vec<i64> {
 // Nạp dữ liệu
 // ---------------------------------------------------------------------------
 
-// Các truy vấn dưới đây chỉ lấy lịch sử có ngày <= hôm nay (giờ Việt Nam). Dòng có ngày SAU hôm nay (nhập trước,
-// gõ nhầm năm...) chưa phải là "đã bảo trì": không hiện là đã làm và không làm lệch kỳ kế tiếp.
+// Mọi dòng Lịch sử bảo trì có ngày đều được tính là đã bảo trì (kể cả ngày sau hôm nay, theo yêu cầu của người dùng):
+// không lọc theo "hôm nay" ở các truy vấn dưới đây.
 
 /// Thiết bị đang quản lý CÓ tần suất bảo trì (và khớp tìm kiếm/nhóm), kèm ngày bảo trì gần nhất
 /// và các ngày bảo trì trong [from, to].
@@ -240,7 +240,7 @@ pub async fn load_devices(
     let mut qb = QueryBuilder::<Postgres>::new(
         "SELECT e.id::text, e.code, e.name, g.name, e.frequency_label, e.frequency_months, \
                 (SELECT max(l.performed_on) FROM maintenance_log_entries l \
-                  WHERE upper(l.equipment_code) = upper(e.code) AND l.performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) \
+                  WHERE upper(l.equipment_code) = upper(e.code)) \
          FROM equipment e JOIN equipment_groups g ON g.id = e.group_id \
          WHERE e.deleted_at IS NULL AND e.frequency_months > 0",
     );
@@ -252,7 +252,7 @@ pub async fn load_devices(
         qb.build_query_as::<Row>().fetch_all(pool),
         sqlx::query_as(
             "SELECT upper(equipment_code), performed_on FROM maintenance_log_entries \
-             WHERE performed_on BETWEEN $1 AND $2 AND performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date \
+             WHERE performed_on BETWEEN $1 AND $2 \
              GROUP BY 1, 2 ORDER BY 1, 2",
         )
         .bind(from)
@@ -279,7 +279,7 @@ pub async fn load_one(pool: &PgPool, code: &str, from: NaiveDate, to: NaiveDate)
     let row: Option<Row> = sqlx::query_as(
         "SELECT e.id::text, e.code, e.name, g.name, e.frequency_label, e.frequency_months, \
                 (SELECT max(l.performed_on) FROM maintenance_log_entries l \
-                  WHERE upper(l.equipment_code) = upper(e.code) AND l.performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) \
+                  WHERE upper(l.equipment_code) = upper(e.code)) \
          FROM equipment e JOIN equipment_groups g ON g.id = e.group_id \
          WHERE e.deleted_at IS NULL AND e.frequency_months > 0 AND upper(e.code) = upper($1)",
     )
@@ -292,7 +292,7 @@ pub async fn load_one(pool: &PgPool, code: &str, from: NaiveDate, to: NaiveDate)
     let dates: Vec<NaiveDate> = sqlx::query_scalar(
         "SELECT DISTINCT performed_on FROM maintenance_log_entries \
          WHERE upper(equipment_code) = upper($1) AND performed_on BETWEEN $2 AND $3 \
-           AND performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date ORDER BY 1",
+         ORDER BY 1",
     )
     .bind(&code)
     .bind(from)
@@ -404,6 +404,15 @@ mod tests {
         let device = dev(12, Some(d(2025, 5, 15)), &[d(2026, 5, 20)]);
         let cells = compute_cells(&device, &month_ranges(2026), today);
         assert!(matches!(&cells[4], PlanCell::Done { label, .. } if label == "20/05"));
+    }
+
+    #[test]
+    fn row_dated_after_today_counts_as_done() {
+        // Người dùng nhập 13/12/2026 khi hôm nay là 12/12/2026: ô T12 là "đã thực hiện", không phải X
+        let today = d(2026, 12, 12);
+        let device = dev(1, Some(d(2026, 12, 13)), &[d(2026, 12, 13)]);
+        let cells = compute_cells(&device, &month_ranges(2026), today);
+        assert!(matches!(&cells[11], PlanCell::Done { label, .. } if label == "13/12"));
     }
 
     #[test]

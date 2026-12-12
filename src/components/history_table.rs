@@ -22,17 +22,7 @@ fn HistoryRowView(item: HistoryItem, can_edit: bool, on_delete: Callback<History
     } else {
         view! { <span class="text-slate-300">{item.next_due.clone()}</span> }.into_any()
     };
-    let date_cell = if item.future {
-        view! {
-            <span class="text-amber-300" title="Ngày sau hôm nay: chưa được tính là đã bảo trì">
-                {item.date.clone()}
-                <span class="mt-0.5 block text-[10px] italic text-amber-300/80">"chưa tính vào kế hoạch"</span>
-            </span>
-        }
-        .into_any()
-    } else {
-        view! { <span class="text-slate-200">{item.date.clone()}</span> }.into_any()
-    };
+    let date_cell = view! { <span class="text-slate-200">{item.date.clone()}</span> }.into_any();
 
     view! {
         <tr class="border-t border-white/5 transition hover:bg-white/[0.03]">
