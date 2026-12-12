@@ -13,7 +13,7 @@ enum Dataset {
     Equipment,
     Annual,
     Monthly,
-    Executions,
+    History,
 }
 impl Dataset {
     /// Mã bộ dữ liệu (khớp với `DATASETS` và bảng export_logs).
@@ -22,7 +22,7 @@ impl Dataset {
             Dataset::Equipment => "equipment",
             Dataset::Annual => "annual",
             Dataset::Monthly => "monthly",
-            Dataset::Executions => "executions",
+            Dataset::History => "history",
         }
     }
 }
@@ -38,8 +38,8 @@ pub async fn monthly(headers: HeaderMap, Query(p): Query<ExportParams>) -> Respo
     respond(headers, Dataset::Monthly, p).await
 }
 
-pub async fn executions(headers: HeaderMap, Query(p): Query<ExportParams>) -> Response {
-    respond(headers, Dataset::Executions, p).await
+pub async fn history(headers: HeaderMap, Query(p): Query<ExportParams>) -> Response {
+    respond(headers, Dataset::History, p).await
 }
 
 fn text_error(status: StatusCode, message: &str) -> Response {
@@ -83,12 +83,12 @@ async fn build(
             data::monthly(pool, p.year, p.month, p).await?,
             format!("lich-tuan-{}-{:02}", p.year, p.month),
         )),
-        Dataset::Executions => {
-            let table = data::executions(pool, p.year, p).await?;
+        Dataset::History => {
+            let table = data::history(pool, p.year, p).await?;
             let name = if p.month > 0 {
-                format!("thuc-hien-bao-tri-{}-{:02}", p.year, p.month)
+                format!("lich-su-bao-tri-{}-{:02}", p.year, p.month)
             } else {
-                format!("thuc-hien-bao-tri-{}", p.year)
+                format!("lich-su-bao-tri-{}", p.year)
             };
             Ok((table, name))
         }

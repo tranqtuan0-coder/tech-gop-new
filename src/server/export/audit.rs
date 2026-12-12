@@ -2,7 +2,7 @@ use serde_json::{json, Map, Value};
 use sqlx::types::Uuid;
 use sqlx::PgPool;
 
-use crate::api::execution::status_label;
+use crate::api::history::{origin_label, ORIGINS};
 use crate::api::export::{ExportParams, DATASETS};
 
 /// Chỉ lưu những bộ lọc có giá trị, mỗi giá trị tối đa 200 ký tự.
@@ -60,6 +60,23 @@ pub fn dataset_label(code: &str) -> String {
         .unwrap_or_else(|| code.to_string())
 }
 
+/// Giá trị bộ lọc "status" trong nhật ký xuất: nguồn dữ liệu của Lịch sử, hoặc trạng thái cũ của bản xuất đã ghi trước đây.
+fn filter_status_label(v: &str) -> String {
+    if ORIGINS.contains(&v) {
+        return format!("Nguồn: {}", origin_label(v));
+    }
+    let old = match v {
+        "UNRECORDED" => "Chưa cập nhật",
+        "PLANNED" => "Đã lên kế hoạch",
+        "IN_PROGRESS" => "Đang thực hiện",
+        "OVERDUE" => "Quá hạn",
+        "COMPLETED" => "Hoàn thành",
+        "CANCELLED" => "Đã hủy",
+        other => other,
+    };
+    format!("Trạng thái: {old}")
+}
+
 /// Mô tả bộ lọc đã dùng, ví dụ "Năm 2027 · Nhóm: NƯỚC · Tìm: Vino".
 pub fn params_label(raw: &str) -> String {
     let Ok(Value::Object(map)) = serde_json::from_str::<Value>(raw) else {
@@ -85,7 +102,7 @@ pub fn params_label(raw: &str) -> String {
         parts.push(format!("Tần suất: {v}"));
     }
     if let Some(v) = text("status") {
-        parts.push(format!("Trạng thái: {}", status_label(v)));
+        parts.push(filter_status_label(v));
     }
     if let Some(v) = text("search") {
         parts.push(format!("Tìm: {v}"));

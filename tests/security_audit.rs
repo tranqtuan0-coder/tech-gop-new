@@ -17,7 +17,7 @@ const USER: &[&str] = &[
     "list_monthly_grid",
     "month_calendar",
     "dashboard_data",
-    "list_executions",
+    "list_history",
     "list_repairs",
     "equipment_maintenance_log",
     "my_apps",
@@ -28,9 +28,9 @@ const EDITOR: &[&str] = &[
     "create_equipment",
     "update_equipment",
     "hide_equipment",
-    "list_assignees",
-    "save_execution",
-    "bulk_update_execution",
+    "history_device_options",
+    "add_history_entry",
+    "delete_history_entry",
 ];
 
 /// Chỉ Admin: người dùng, nhập dữ liệu, nhật ký.

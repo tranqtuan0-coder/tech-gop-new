@@ -9,7 +9,7 @@ use maintenance_dashboard::apps::APPS;
 /// File trong src/api -> app sở hữu. `None` = phần lõi (không bị chặn bởi bất kỳ công tắc nào).
 fn app_of_api_file(file: &str) -> Option<Option<&'static str>> {
     Some(match file {
-        "annual.rs" | "dashboard.rs" | "equipment.rs" | "execution.rs" | "import.rs" | "monthly.rs" | "sheet_sync.rs" => {
+        "annual.rs" | "dashboard.rs" | "equipment.rs" | "history.rs" | "import.rs" | "monthly.rs" | "sheet_sync.rs" => {
             Some("maintenance")
         }
         "auth.rs" | "settings.rs" | "sheet_sources.rs" | "apps.rs" => None,

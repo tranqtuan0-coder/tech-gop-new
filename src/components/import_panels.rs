@@ -20,31 +20,17 @@ fn Tile(
 
 /// Câu tóm tắt những gì sẽ được ghi, dùng trong hộp thoại xác nhận.
 pub fn summary_text(p: &ImportPreview) -> String {
-    if p.kind == "ANNUAL" {
-        format!(
-            "Kế hoạch năm {}: thêm {} thiết bị mới ({} nhóm mới), tạo {} kế hoạch năm với {} lượt bảo trì. \
-             {} thiết bị và {} kế hoạch đã có sẽ được giữ nguyên, không bị ghi đè.",
-            p.year,
-            fmt_int(p.new_devices as i64),
-            p.new_groups,
-            fmt_int(p.plans_to_create as i64),
-            fmt_int(p.months_to_create as i64),
-            fmt_int(p.existing_devices as i64),
-            fmt_int(p.plans_existing as i64),
-        )
+    let errors = if p.errors > 0 {
+        format!(" {} dòng lỗi sẽ bị bỏ qua.", fmt_int(p.errors as i64))
     } else {
-        let remap_note = if p.remaps.is_empty() {
-            String::new()
-        } else {
-            format!(" {} dòng được ghép theo tên thiết bị.", p.remaps.len())
-        };
-        format!(
-            "Lịch tuần ISO năm {}: thêm {} lịch tuần mới; {} lịch đã có sẽ được giữ nguyên.{remap_note}",
-            p.year,
-            fmt_int(p.schedules_to_add),
-            fmt_int(p.schedules_existing),
-        )
-    }
+        String::new()
+    };
+    format!(
+        "Lịch sử bảo trì: thêm {} dòng mới; {} dòng đã có (giống hệt) sẽ được giữ nguyên, không bị ghi đè.{errors} \
+         Kế hoạch năm, Lịch tháng và Tổng quan sẽ tự cập nhật theo dữ liệu mới.",
+        fmt_int(p.new_rows as i64),
+        fmt_int(p.existing_rows as i64),
+    )
 }
 
 fn severity_badge(severity: &str) -> (&'static str, &'static str) {
@@ -64,51 +50,25 @@ fn severity_badge(severity: &str) -> (&'static str, &'static str) {
     }
 }
 
-/// Kết quả xem trước: số liệu, các dòng cần duyệt, báo cáo lỗi theo dòng, và nút nhập.
+/// Kết quả xem trước: số liệu, báo cáo lỗi theo dòng, và nút nhập.
 #[component]
-pub fn PreviewPanel(
-    preview: ImportPreview,
-    /// Đã tích ô đồng ý ghép theo tên?
-    accept: RwSignal<bool>,
-    on_commit: Callback<()>,
-) -> impl IntoView {
+pub fn PreviewPanel(preview: ImportPreview, on_commit: Callback<()>) -> impl IntoView {
     let ImportPreview {
-        kind,
         file_name,
-        year,
-        year_from_file,
         total_rows,
         blank_rows,
+        new_rows,
+        existing_rows,
         errors,
         warnings,
         issues,
         issues_truncated,
-        groups,
-        weeks,
-        remaps,
-        new_groups,
-        new_devices,
-        existing_devices,
-        plans_to_create,
-        plans_existing,
-        months_to_create,
-        schedules_to_add,
-        schedules_existing,
         blocked,
     } = preview;
 
-    let is_annual = kind == "ANNUAL";
-    let has_remaps = !remaps.is_empty();
-    let can_commit = blocked.is_none();
-    let year_text = if year == 0 {
-        "—".to_string()
-    } else if year_from_file {
-        format!("{year} (từ file)")
-    } else {
-        year.to_string()
-    };
-    let error_tone = if errors > 0 { "text-rose-300" } else { "text-emerald-300" };
-    let warning_tone = if warnings > 0 { "text-amber-300" } else { "text-white" };
+    let can_commit = blocked.is_none() && new_rows > 0;
+    let nothing_new = blocked.is_none() && new_rows == 0;
+    let error_tone = if errors > 0 { "text-rose-300" } else { "text-white" };
 
     let banner = blocked.map(|message| {
         view! {
@@ -119,109 +79,13 @@ pub fn PreviewPanel(
         }
     });
 
-    let outcome = can_commit.then(|| {
-        if is_annual {
-            view! {
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <Tile label="Thiết bị sẽ thêm" value=fmt_int(new_devices as i64) tone="text-emerald-300" />
-                    <Tile label="Thiết bị đã có (giữ nguyên)" value=fmt_int(existing_devices as i64) />
-                    <Tile label="Kế hoạch năm sẽ tạo" value=fmt_int(plans_to_create as i64) tone="text-emerald-300" />
-                    <Tile label="Kế hoạch đã có (giữ nguyên)" value=fmt_int(plans_existing as i64) />
-                    <Tile label="Lượt bảo trì sẽ thêm" value=fmt_int(months_to_create as i64) />
-                    <Tile label="Nhóm thiết bị mới" value=new_groups.to_string() />
-                </div>
-            }
-            .into_any()
-        } else {
-            view! {
-                <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <Tile label="Lịch tuần sẽ thêm" value=fmt_int(schedules_to_add) tone="text-emerald-300" />
-                    <Tile label="Lịch đã có (giữ nguyên)" value=fmt_int(schedules_existing) />
-                    <Tile label="Dòng ghép theo tên" value=remaps.len().to_string() />
-                </div>
-            }
-            .into_any()
-        }
-    });
-
-    let group_list = (is_annual && !groups.is_empty()).then(|| {
-        let rows = groups
-            .into_iter()
-            .map(|g| {
-                view! {
-                    <li class="flex items-center justify-between gap-3 py-1.5 text-xs">
-                        <span class="text-slate-300">{g.name}</span>
-                        <span class="text-slate-400">{fmt_int(g.count)}</span>
-                    </li>
-                }
-            })
-            .collect_view();
+    let outcome = (banner_is_none(&banner)).then(|| {
         view! {
-            <div>
-                <p class="mb-1.5 text-sm font-medium text-white">"Thiết bị theo nhóm trong file"</p>
-                <ul class="divide-y divide-white/5 rounded-xl border border-white/10 bg-white/[0.02] px-3">{rows}</ul>
-            </div>
-        }
-    });
-
-    let week_list = (!is_annual && !weeks.is_empty()).then(|| {
-        let rows = weeks
-            .into_iter()
-            .map(|w| {
-                view! {
-                    <li class="flex items-center justify-between gap-3 py-1.5 text-xs">
-                        <span class="text-slate-300">{format!("Tuần {} ({})", w.week, w.range)}</span>
-                        <span class="text-slate-400">{format!("{} thiết bị", w.devices)}</span>
-                    </li>
-                }
-            })
-            .collect_view();
-        view! {
-            <div>
-                <p class="mb-1.5 text-sm font-medium text-white">"Lịch trong file theo tuần ISO"</p>
-                <ul class="divide-y divide-white/5 rounded-xl border border-white/10 bg-white/[0.02] px-3">{rows}</ul>
-            </div>
-        }
-    });
-
-    let remap_section = has_remaps.then(|| {
-        let count = remaps.len();
-        let rows = remaps
-            .into_iter()
-            .map(|r| {
-                view! {
-                    <li class="flex gap-3 py-1.5 text-xs">
-                        <span class="w-14 shrink-0 text-slate-500">{format!("Dòng {}", r.line)}</span>
-                        <span class="w-36 shrink-0 font-mono text-slate-300">
-                            {r.csv_id}
-                            " → "
-                            <span class="text-cyan-300">{r.mapped_to}</span>
-                        </span>
-                        <span class="truncate text-slate-400">{r.name}</span>
-                    </li>
-                }
-            })
-            .collect_view();
-        view! {
-            <div class="rounded-xl border border-amber-400/30 bg-amber-400/[0.06] p-4">
-                <p class="text-sm font-medium text-amber-200">
-                    {format!("{count} dòng có ID không khớp, được ghép theo tên thiết bị")}
-                </p>
-                <p class="mt-1 text-xs text-amber-100/80">
-                    "ID ở cột trái (trong file) khác ID của thiết bị cùng tên trong hệ thống (cột phải). Hãy kiểm tra trước khi đồng ý."
-                </p>
-                <ul class="mt-3 max-h-56 divide-y divide-white/5 overflow-y-auto rounded-xl border border-white/10 bg-slate-900/60 px-3">
-                    {rows}
-                </ul>
-                <label class="mt-3 flex items-start gap-2 text-sm text-slate-200">
-                    <input
-                        type="checkbox"
-                        class="mt-0.5 size-4 accent-cyan-400"
-                        prop:checked=move || accept.get()
-                        on:change=move |ev| accept.set(event_target_checked(&ev))
-                    />
-                    "Tôi đã xem danh sách trên và đồng ý ghép các dòng này theo tên thiết bị."
-                </label>
+            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Tile label="Dòng trong file" value=fmt_int(total_rows as i64) />
+                <Tile label="Sẽ thêm mới" value=fmt_int(new_rows as i64) tone="text-emerald-300" />
+                <Tile label="Đã có, bỏ qua" value=fmt_int(existing_rows as i64) />
+                <Tile label="Lỗi, không nhập" value=errors.to_string() tone=error_tone />
             </div>
         }
     });
@@ -256,47 +120,46 @@ pub fn PreviewPanel(
         }
     });
 
+    let commit_label = format!("Nhập {} dòng", fmt_int(new_rows as i64));
     view! {
         <div class="space-y-4 rounded-2xl border border-white/10 bg-slate-900/60 p-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <p class="text-sm font-semibold text-white">"Kết quả kiểm tra"</p>
-                    <p class="text-xs text-slate-400">{format!("{} · {file_name}", kind_label(&kind))}</p>
+                    <p class="text-sm font-semibold text-white">"Xem trước"</p>
+                    <p class="text-xs text-slate-400">{file_name}</p>
                 </div>
                 <span class="rounded-full bg-cyan-400/15 px-3 py-1 text-xs font-medium text-cyan-300">
                     "Chưa ghi gì vào hệ thống"
                 </span>
             </div>
-
-            <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Tile label="Năm" value=year_text />
-                <Tile label="Số dòng thiết bị trong file" value=fmt_int(total_rows as i64) />
-                <Tile label="Lỗi" value=errors.to_string() tone=error_tone />
-                <Tile label="Cảnh báo" value=warnings.to_string() tone=warning_tone />
-            </div>
+            {banner}
+            {outcome}
             {(blank_rows > 0).then(|| view! {
                 <p class="text-xs text-slate-500">{format!("Đã bỏ qua {blank_rows} dòng trống.")}</p>
             })}
-
-            {banner}
-            {outcome}
-            {remap_section}
-            {group_list}
-            {week_list}
+            {nothing_new.then(|| view! {
+                <p class="text-sm text-slate-300">"File không có dòng mới nào: tất cả đã có trong Lịch sử bảo trì."</p>
+            })}
             {issue_section}
-
+            <p class="text-xs text-slate-400">
+                "Dòng trùng (cùng ID, ngày, hình thức, nội dung) với dữ liệu đã có, kể cả từ Google Sheet, sẽ bị bỏ qua, nên nhập lại cùng một file hoặc nhập sau khi đã đồng bộ không bị nhân đôi."
+            </p>
             <div class="flex justify-end border-t border-white/10 pt-4">
                 <button
                     type="button"
                     class="h-10 rounded-xl bg-cyan-400 px-5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
-                    disabled=move || !can_commit || (has_remaps && !accept.get())
+                    disabled=!can_commit
                     on:click=move |_| on_commit.run(())
                 >
-                    "Nhập dữ liệu"
+                    {commit_label}
                 </button>
             </div>
         </div>
     }
+}
+
+fn banner_is_none<T>(banner: &Option<T>) -> bool {
+    banner.is_none()
 }
 
 /// Bảng các lần nhập gần đây.
@@ -353,41 +216,15 @@ pub fn RecentImportsTable(items: Vec<ImportLogItem>) -> impl IntoView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::import::RemapDto;
 
     #[test]
-    fn annual_summary_mentions_counts_and_keeps_existing() {
-        let p = ImportPreview {
-            kind: "ANNUAL".into(),
-            year: 2027,
-            new_devices: 3,
-            new_groups: 1,
-            plans_to_create: 3,
-            months_to_create: 6,
-            existing_devices: 494,
-            plans_existing: 494,
-            ..Default::default()
-        };
+    fn summary_mentions_counts_and_keeps_existing() {
+        let p = ImportPreview { new_rows: 38, existing_rows: 11, errors: 3, ..Default::default() };
         let text = summary_text(&p);
-        assert!(text.contains("năm 2027"));
-        assert!(text.contains("thêm 3 thiết bị mới"));
-        assert!(text.contains("494 thiết bị và 494 kế hoạch đã có sẽ được giữ nguyên"));
-    }
-
-    #[test]
-    fn weekly_summary_mentions_remaps() {
-        let mut p = ImportPreview {
-            kind: "WEEKLY".into(),
-            year: 2026,
-            schedules_to_add: 40,
-            schedules_existing: 0,
-            ..Default::default()
-        };
-        assert!(!summary_text(&p).contains("ghép theo tên"));
-        p.remaps = vec![RemapDto { line: 10, csv_id: "A".into(), mapped_to: "B".into(), name: "n".into() }];
-        let text = summary_text(&p);
-        assert!(text.contains("ISO năm 2026"));
-        assert!(text.contains("1 dòng được ghép theo tên"));
+        assert!(text.contains("thêm 38 dòng mới"));
+        assert!(text.contains("11 dòng đã có"));
+        assert!(text.contains("3 dòng lỗi sẽ bị bỏ qua"));
+        assert!(!summary_text(&ImportPreview::default()).contains("lỗi sẽ bị bỏ qua"));
     }
 
     #[test]

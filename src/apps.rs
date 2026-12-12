@@ -129,11 +129,11 @@ pub const FEATURES: &[FeatureDef] = &[
     FeatureDef { key: "maintenance.equipment_edit", name: "Thêm, sửa, ẩn thiết bị", description: "Tạo mới, chỉnh sửa và ẩn thiết bị.", min_role: "EDITOR" },
     FeatureDef { key: "maintenance.annual_view", name: "Xem kế hoạch năm", description: "Trang kế hoạch bảo trì theo năm, tự tính từ tần suất và lịch sử bảo trì (tắt là chặn cả trang).", min_role: "VIEWER" },
     FeatureDef { key: "maintenance.monthly_view", name: "Xem lịch tháng", description: "Lưới lịch tháng và lịch theo tháng, tự tính từ tần suất và lịch sử bảo trì (tắt là chặn cả trang).", min_role: "VIEWER" },
-    FeatureDef { key: "maintenance.history_view", name: "Xem lịch sử thực hiện", description: "Trang lịch sử các lần bảo trì đã thực hiện (tắt là chặn cả trang).", min_role: "VIEWER" },
-    FeatureDef { key: "maintenance.history_edit", name: "Ghi nhận thực hiện", description: "Ghi nhận, cập nhật hàng loạt, chọn người thực hiện.", min_role: "EDITOR" },
+    FeatureDef { key: "maintenance.history_view", name: "Xem lịch sử bảo trì", description: "Trang lịch sử các lần bảo trì đã thực hiện, từ Google Sheet, file nhập và nhập tay (tắt là chặn cả trang).", min_role: "VIEWER" },
+    FeatureDef { key: "maintenance.history_edit", name: "Thêm, xóa lịch sử bảo trì", description: "Thêm tay một lần bảo trì, xóa dòng nhập tay hoặc từ file (dòng từ Google Sheet không xóa được).", min_role: "EDITOR" },
     FeatureDef { key: "maintenance.repairs", name: "Sửa chữa", description: "Trang danh sách sửa chữa đồng bộ từ Google Sheet.", min_role: "VIEWER" },
-    FeatureDef { key: "maintenance.export", name: "Tải file CSV/Excel", description: "Tải dữ liệu thiết bị, kế hoạch, lịch tháng, thực hiện.", min_role: "VIEWER" },
-    FeatureDef { key: "maintenance.import", name: "Nhập dữ liệu CSV", description: "Xem trước, lưu và xem lịch sử nhập dữ liệu.", min_role: "ADMIN" },
+    FeatureDef { key: "maintenance.export", name: "Tải file CSV/Excel", description: "Tải dữ liệu thiết bị, kế hoạch, lịch tháng, lịch sử bảo trì.", min_role: "VIEWER" },
+    FeatureDef { key: "maintenance.import", name: "Nhập dữ liệu CSV", description: "Nhập lịch sử bảo trì từ file CSV (dự phòng): xem trước, lưu và xem nhật ký nhập.", min_role: "ADMIN" },
     FeatureDef { key: "maintenance.sheet_sync", name: "Đồng bộ Google Sheet", description: "Đồng bộ thiết bị, lịch sử bảo trì, sửa chữa từ Google Sheet.", min_role: "ADMIN" },
     FeatureDef { key: "events.week", name: "Lịch tuần", description: "Xem lịch sự kiện theo tuần.", min_role: "VIEWER" },
     FeatureDef { key: "events.detail", name: "Chi tiết sự kiện", description: "Xem chi tiết một sự kiện.", min_role: "VIEWER" },
@@ -167,10 +167,10 @@ pub const FEATURE_FNS: &[(&str, &str)] = &[
     ("list_annual_plan", "maintenance.annual_view"),
     ("list_monthly_grid", "maintenance.monthly_view"),
     ("month_calendar", "maintenance.monthly_view"),
-    ("list_executions", "maintenance.history_view"),
-    ("list_assignees", "maintenance.history_edit"),
-    ("save_execution", "maintenance.history_edit"),
-    ("bulk_update_execution", "maintenance.history_edit"),
+    ("list_history", "maintenance.history_view"),
+    ("history_device_options", "maintenance.history_edit"),
+    ("add_history_entry", "maintenance.history_edit"),
+    ("delete_history_entry", "maintenance.history_edit"),
     ("list_repairs", "maintenance.repairs"),
     ("preview_import", "maintenance.import"),
     ("commit_import", "maintenance.import"),
@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(feature_for_path("/maintenance/annual"), Some("maintenance.annual_view"));
         assert_eq!(feature_for_path("/import-export"), None);
         assert_eq!(feature_for_path("/settings"), None);
-        assert_eq!(feature_for_path("/api/maintenance/save_execution18446744073709551615"), Some("maintenance.history_edit"));
+        assert_eq!(feature_for_path("/api/maintenance/add_history_entry18446744073709551615"), Some("maintenance.history_edit"));
         assert_eq!(feature_for_path("/api/mail/scan_mail77"), Some("mail.scan"));
         assert_eq!(feature_for_path("/api/GetCurrentUser77"), None);
         assert_eq!(feature_for_path("/api/maintenance/khong_co77"), None);

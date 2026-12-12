@@ -1,12 +1,11 @@
-use chrono::NaiveDate;
 use sqlx::{PgPool, Postgres, QueryBuilder};
 
 use super::Table;
 use crate::api::equipment::{push_filters, sort_column, EquipmentFilter, FROM_CLAUSE};
-use crate::api::execution::{push_exec_inner, status_label, STATUS_FILTERS};
+use crate::api::history::{origin_label, HistoryFilter, HistoryItem, ORIGINS};
 use crate::api::export::ExportParams;
 use crate::server::auto_plan as plan;
-use crate::server::weeks::{weeks_in_month, weeks_of_month};
+use crate::server::weeks::weeks_in_month;
 
 /// Số dòng tối đa mỗi file.
 pub const MAX_ROWS: i64 = 20_000;
@@ -38,10 +37,6 @@ fn check_size(len: usize) -> Result<(), ExportError> {
     } else {
         Ok(())
     }
-}
-
-fn dmy(date: NaiveDate) -> String {
-    date.format("%d/%m/%Y").to_string()
 }
 
 fn text(value: Option<String>) -> String {
@@ -193,86 +188,77 @@ pub async fn monthly(pool: &PgPool, year: i32, month: i32, p: &ExportParams) -> 
     })
 }
 
-/// Thực hiện bảo trì: từng lịch tuần kèm trạng thái, theo đúng bộ lọc của trang Thực hiện bảo trì.
-pub async fn executions(pool: &PgPool, year: i32, p: &ExportParams) -> Result<Table, ExportError> {
+/// Lịch sử bảo trì: từng lần bảo trì đã thực hiện, theo đúng bộ lọc của trang Lịch sử bảo trì.
+/// `p.status` mang nguồn dữ liệu ("sheet", "file", "manual" hoặc rỗng = tất cả).
+pub async fn history(pool: &PgPool, year: i32, p: &ExportParams) -> Result<Table, ExportError> {
     check_year(year)?;
     if !(0..=12).contains(&p.month) {
         return Err(ExportError::Invalid("Tháng không hợp lệ.".to_string()));
     }
-    if !p.status.is_empty() && !STATUS_FILTERS.contains(&p.status.as_str()) {
-        return Err(ExportError::Invalid("Trạng thái không hợp lệ.".to_string()));
+    if !p.status.is_empty() && !ORIGINS.contains(&p.status.as_str()) {
+        return Err(ExportError::Invalid("Nguồn dữ liệu không hợp lệ.".to_string()));
     }
-    let week_nums: Option<Vec<i16>> = (p.month > 0).then(|| {
-        weeks_of_month(year, p.month as u32)
-            .iter()
-            .map(|w| w.week)
-            .collect()
-    });
-
-    let mut qb = QueryBuilder::<Postgres>::new(
-        "SELECT t.code, t.name, t.group_name, t.week_year, t.iso_week, t.week_start, t.due_date, \
-                t.display_status, t.actual_date, t.assignee_name, t.note \
-         FROM (",
-    );
-    push_exec_inner(&mut qb, year, week_nums.as_deref(), &p.search, &p.group);
-    qb.push(") t");
-    if !p.status.is_empty() {
-        qb.push(" WHERE t.display_status = ").push_bind(p.status.clone());
+    let today = plan::today(pool).await?;
+    let filter = HistoryFilter {
+        month: p.month,
+        group: p.group.clone(),
+        origin: p.status.clone(),
+        search: p.search.clone(),
+        page: 1,
+        page_size: 100,
+    };
+    // Xuất toàn bộ các trang theo bộ lọc, có giới hạn tổng số dòng
+    let mut all: Vec<HistoryItem> = Vec::new();
+    let mut page = 1;
+    loop {
+        let data = crate::server::history::list(pool, year, &HistoryFilter { page, ..filter.clone() }, today).await?;
+        let pages = data.total_pages();
+        all.extend(data.items);
+        check_size(all.len())?;
+        if page >= pages {
+            break;
+        }
+        page += 1;
     }
-    qb.push(" ORDER BY t.due_date, t.code LIMIT ").push_bind(MAX_ROWS + 1);
 
-    type Row = (
-        String,
-        String,
-        String,
-        i32,
-        i16,
-        NaiveDate,
-        NaiveDate,
-        String,
-        Option<NaiveDate>,
-        Option<String>,
-        Option<String>,
-    );
-    let rows: Vec<Row> = qb.build_query_as::<Row>().fetch_all(pool).await?;
-    check_size(rows.len())?;
-
-    let body = rows
+    let body = all
         .into_iter()
-        .map(|(code, name, group, week_year, iso_week, start, due, status, actual, assignee, note)| {
+        .map(|i| {
             vec![
-                code,
-                name,
-                group,
-                format!("Tuần {iso_week}/{week_year}"),
-                dmy(start),
-                dmy(due),
-                status_label(&status).to_string(),
-                actual.map(dmy).unwrap_or_default(),
-                text(assignee),
-                text(note),
+                i.date,
+                i.code,
+                i.name,
+                i.group_name,
+                i.form,
+                i.content,
+                i.performed_by,
+                i.helper,
+                i.note,
+                origin_label(&i.origin).to_string(),
+                i.next_due,
             ]
         })
         .collect();
 
     let scope = if p.month > 0 { format!("THÁNG {}/{year}", p.month) } else { format!("NĂM {year}") };
     Ok(Table {
-        sheet_name: format!("Thực hiện {year}"),
-        preamble: vec![vec![format!("THỰC HIỆN BẢO TRÌ {scope}")]],
+        sheet_name: format!("Lịch sử {year}"),
+        preamble: vec![vec![format!("LỊCH SỬ BẢO TRÌ {scope}")]],
         headers: headers(&[
+            "NGÀY BẢO TRÌ",
             "ID THIẾT BỊ",
             "TÊN THIẾT BỊ",
             "NHÓM THIẾT BỊ",
-            "LỊCH TUẦN",
-            "TỪ NGÀY",
-            "HẠN",
-            "TRẠNG THÁI",
-            "NGÀY THỰC TẾ",
-            "NGƯỜI PHỤ TRÁCH",
+            "HÌNH THỨC",
+            "NỘI DUNG BẢO TRÌ",
+            "NGƯỜI THỰC HIỆN",
+            "NGƯỜI HỖ TRỢ",
             "GHI CHÚ",
+            "NGUỒN",
+            "KỲ KẾ TIẾP",
         ]),
         rows: body,
-        widths: vec![14.0, 44.0, 16.0, 16.0, 13.0, 13.0, 18.0, 15.0, 24.0, 40.0],
+        widths: vec![14.0, 14.0, 40.0, 16.0, 14.0, 50.0, 22.0, 22.0, 30.0, 14.0, 14.0],
         centered_from: None,
     })
 }

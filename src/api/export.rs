@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 use crate::api::annual::AnnualFilter;
 use crate::api::equipment::EquipmentFilter;
-use crate::api::execution::ExecutionFilter;
+use crate::api::history::HistoryFilter;
 use crate::api::monthly::MonthlyFilter;
 
 /// Các bộ dữ liệu có thể xuất: (mã dùng trong đường dẫn, tên hiển thị, mô tả).
@@ -23,9 +23,9 @@ pub const DATASETS: [(&str, &str, &str); 4] = [
         "Các tuần ISO của tháng và những thiết bị có lịch trong từng tuần (ô X).",
     ),
     (
-        "executions",
-        "Thực hiện bảo trì",
-        "Từng lịch tuần kèm trạng thái, hạn, ngày thực tế, người phụ trách và ghi chú.",
+        "history",
+        "Lịch sử bảo trì",
+        "Từng lần bảo trì đã thực hiện: ngày, thiết bị, hình thức, nội dung, người thực hiện, nguồn dữ liệu.",
     ),
 ];
 
@@ -97,11 +97,11 @@ pub fn monthly_query(year: i32, month: i32, f: &MonthlyFilter) -> String {
     ])
 }
 
-pub fn executions_query(year: i32, f: &ExecutionFilter) -> String {
+pub fn history_query(year: i32, f: &HistoryFilter) -> String {
     build(&[
         ("year", year.to_string()),
         ("month", if f.month > 0 { f.month.to_string() } else { String::new() }),
-        ("status", f.status.clone()),
+        ("status", f.origin.clone()),
         ("search", f.search.clone()),
         ("group", f.group.clone()),
     ])
@@ -148,10 +148,10 @@ mod tests {
     }
 
     #[test]
-    fn execution_query_omits_whole_year_month() {
-        assert_eq!(executions_query(2026, &ExecutionFilter::default()), "year=2026");
-        let f = ExecutionFilter { month: 10, status: "OVERDUE".into(), ..Default::default() };
-        assert_eq!(executions_query(2026, &f), "year=2026&month=10&status=OVERDUE");
+    fn history_query_omits_whole_year_month() {
+        assert_eq!(history_query(2026, &HistoryFilter::default()), "year=2026");
+        let f = HistoryFilter { month: 10, origin: "file".into(), ..Default::default() };
+        assert_eq!(history_query(2026, &f), "year=2026&month=10&status=file");
     }
 
     #[test]

@@ -15,8 +15,7 @@ use super::parse::{
 use crate::api::sheet_sync::{
     SyncChange, SyncColumn, SyncLine, SyncPreview, SyncUnknown, SyncUnsaved, MAX_LIST,
 };
-use crate::server::import::report::{count, Issue, Severity};
-use crate::server::import::service::issue_dtos;
+use crate::server::import::report::{count, issue_dtos, Issue, Severity};
 use crate::server::import::text::key;
 use crate::server::sheet_sources::{self, SheetSourceRow};
 use crate::server::sheets::{self, SheetError};
