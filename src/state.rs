@@ -74,6 +74,41 @@ pub fn app_visible(apps: AppsContext, key: Option<&str>) -> bool {
     }
 }
 
+/// Các tính năng người dùng được dùng (khóa trong `apps::FEATURES`). Tính năng bị tắt hoặc không đủ quyền thì ẩn.
+#[derive(Clone, Copy)]
+pub struct FeaturesContext(pub Resource<Result<Vec<String>, ServerFnError>>);
+
+/// Ẩn một mục khi ĐÃ biết chắc tính năng không dùng được; đang tải hoặc lỗi thì giữ nguyên (quyền thật vẫn do server chặn).
+pub fn feature_visible(features: FeaturesContext, key: Option<&str>) -> bool {
+    let Some(key) = key else { return true };
+    match features.0.get() {
+        Some(Ok(list)) => list.iter().any(|k| k == key),
+        _ => true,
+    }
+}
+
+/// App còn ít nhất một tính năng người dùng được dùng không (hết thì ẩn luôn mục chính của app trên menu).
+/// Đang tải hoặc lỗi thì coi là còn, như `feature_visible`.
+pub fn app_has_feature(features: FeaturesContext, app: &str) -> bool {
+    match features.0.get() {
+        Some(Ok(list)) => list.iter().any(|k| crate::apps::find_feature(k).is_some_and(|f| f.app() == app)),
+        _ => true,
+    }
+}
+
+/// Mục menu (theo đường dẫn) có hiện không: app của nó dùng được VÀ tính năng của nó dùng được.
+/// Trang Nhập / Xuất chứa hai tính năng nên hiện khi có ít nhất một trong hai.
+pub fn nav_item_visible(apps: AppsContext, features: FeaturesContext, href: &str) -> bool {
+    let path = href.split('?').next().unwrap_or(href);
+    if !app_visible(apps, crate::apps::app_for_path(path)) {
+        return false;
+    }
+    if path == "/import-export" {
+        return feature_visible(features, Some("maintenance.export")) || feature_visible(features, Some("maintenance.import"));
+    }
+    feature_visible(features, crate::apps::feature_for_path(path))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

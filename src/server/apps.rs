@@ -127,6 +127,20 @@ pub async fn snapshot(pool: &PgPool) -> Result<Snapshot, sqlx::Error> {
     Ok(snap)
 }
 
+/// Khóa các tính năng một vai trò được dùng: app của tính năng đang bật và đúng vai trò, VÀ chính tính năng đang bật
+/// và đúng vai trò. Quản trị viên luôn được dùng mọi tính năng (xem `decide`).
+pub fn allowed_feature_keys(snap: &Snapshot, role: &str) -> Vec<String> {
+    let role = Some(role);
+    FEATURES
+        .iter()
+        .filter(|f| {
+            snap.apps.get(f.app()).is_some_and(|s| decide(s, role) == Access::Allowed)
+                && snap.features.get(f.key).is_some_and(|s| decide(s, role) == Access::Allowed)
+        })
+        .map(|f| f.key.to_string())
+        .collect()
+}
+
 /// Cài đặt của mọi app trong danh mục.
 pub async fn settings(pool: &PgPool) -> Result<SettingsMap, sqlx::Error> {
     Ok(snapshot(pool).await?.apps)
@@ -477,6 +491,42 @@ mod tests {
 
     fn setting(enabled: bool, roles: &[&str]) -> Setting {
         Setting { enabled, allowed_roles: roles.iter().map(|r| r.to_string()).collect() }
+    }
+
+    /// Cài đặt mặc định của mọi app và tính năng (đúng như khi database chưa có dòng nào).
+    fn default_snapshot() -> Snapshot {
+        Snapshot {
+            apps: APPS.iter().map(|a| (a.key.to_string(), Setting::default_for(a))).collect(),
+            features: FEATURES.iter().map(|f| (f.key.to_string(), Setting::default_for_feature(f))).collect(),
+        }
+    }
+
+    #[test]
+    fn viewer_features_follow_switches_and_roles() {
+        let mut snap = default_snapshot();
+        let all = allowed_feature_keys(&snap, "ADMIN");
+        assert_eq!(all.len(), FEATURES.len(), "quản trị viên luôn được dùng mọi tính năng");
+        let viewer = allowed_feature_keys(&snap, "VIEWER");
+        assert!(viewer.contains(&"maintenance.overview".to_string()));
+        assert!(!viewer.contains(&"banquet.sync".to_string()), "tính năng chỉ dành cho ADMIN không được lộ ra");
+
+        // Tắt một tính năng: chỉ mình nó biến mất khỏi danh sách của người xem, quản trị viên vẫn thấy
+        snap.features.insert("maintenance.overview".into(), setting(false, &["ADMIN", "EDITOR", "VIEWER"]));
+        let viewer = allowed_feature_keys(&snap, "VIEWER");
+        assert!(!viewer.contains(&"maintenance.overview".to_string()));
+        assert!(viewer.contains(&"maintenance.annual_view".to_string()));
+        assert!(allowed_feature_keys(&snap, "ADMIN").contains(&"maintenance.overview".to_string()));
+
+        // Đổi vai trò được phép: VIEWER bị loại, EDITOR vẫn được
+        snap.features.insert("maintenance.repairs".into(), setting(true, &["ADMIN", "EDITOR"]));
+        assert!(!allowed_feature_keys(&snap, "VIEWER").contains(&"maintenance.repairs".to_string()));
+        assert!(allowed_feature_keys(&snap, "EDITOR").contains(&"maintenance.repairs".to_string()));
+
+        // Tắt cả app: mọi tính năng của app đó biến mất khỏi danh sách của người xem
+        snap.apps.insert("banquet".into(), setting(false, &["ADMIN", "EDITOR", "VIEWER"]));
+        let viewer = allowed_feature_keys(&snap, "VIEWER");
+        assert!(viewer.iter().all(|k| !k.starts_with("banquet.")));
+        assert!(viewer.iter().any(|k| k.starts_with("events.")));
     }
 
     #[test]

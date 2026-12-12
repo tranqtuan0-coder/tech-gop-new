@@ -464,3 +464,22 @@ pub async fn import_file(
     report.issues = issues;
     Ok(report)
 }
+
+/// Hoạt động gần đây (nhật ký thay đổi dữ liệu): trang chủ và Tổng quan dùng chung.
+/// Sự kiện tài khoản (entity_type = 'user') là thông tin quản trị nên không hiện ở đây.
+pub async fn recent_activity(pool: &PgPool) -> Result<Vec<crate::api::dashboard::RecentItem>, sqlx::Error> {
+    let rows: Vec<(Option<String>, String, Option<String>)> = sqlx::query_as(
+        "SELECT h.summary, \
+                to_char(h.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI'), \
+                u.full_name \
+         FROM maintenance_history h LEFT JOIN users u ON u.id = h.user_id \
+         WHERE h.entity_type <> 'user' \
+         ORDER BY h.created_at DESC LIMIT 6",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(summary, when, who)| crate::api::dashboard::RecentItem { summary, when, who })
+        .collect())
+}

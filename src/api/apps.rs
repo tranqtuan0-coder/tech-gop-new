@@ -50,6 +50,30 @@ fn db_error(e: sqlx::Error) -> ServerFnError {
     ServerFnError::new("Lỗi hệ thống, vui lòng thử lại.")
 }
 
+/// Các TÍNH NĂNG người dùng hiện tại được dùng (app đang bật và đúng vai trò, tính năng đang bật và đúng vai trò).
+/// Giao diện dùng để ẩn mục menu, nút và khối trang chủ của tính năng bị tắt. Quyền thật vẫn do server chặn từng hàm.
+/// Chỉ đọc bộ nhớ đệm cài đặt nên không tốn truy vấn database.
+#[server]
+pub async fn my_features() -> Result<Vec<String>, ServerFnError> {
+    use crate::api::auth::require_user;
+    use crate::server::apps::snapshot;
+    use crate::server::db;
+
+    let me = require_user().await?;
+    let snap = snapshot(db::pool()).await.map_err(db_error)?;
+    Ok(crate::server::apps::allowed_feature_keys(&snap, me.role.as_str()))
+}
+
+/// Hoạt động gần đây cho trang chủ: mọi tài khoản đã đăng nhập đều xem được (theo yêu cầu của chủ hệ thống).
+#[server]
+pub async fn home_recent_activity() -> Result<Vec<crate::api::dashboard::RecentItem>, ServerFnError> {
+    use crate::api::auth::require_user;
+    use crate::server::db;
+
+    require_user().await?;
+    crate::server::history::recent_activity(db::pool()).await.map_err(db_error)
+}
+
 /// Các app mà người dùng hiện tại được vào (đang bật và đúng vai trò), theo thứ tự trong danh mục.
 #[server]
 pub async fn my_apps() -> Result<Vec<AppCard>, ServerFnError> {

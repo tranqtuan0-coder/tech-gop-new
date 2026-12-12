@@ -91,30 +91,14 @@ pub fn DashboardPage() -> impl IntoView {
     }
 }
 
-#[component]
-fn DashboardBody(data: DashboardData) -> impl IntoView {
-    let year = data.year;
-    let month = data.month;
-    let yp = data.year_plan.clone();
-    let mp = data.month_plan.clone();
-    // Ba thẻ thực hiện chỉ có số khi năm đó có ít nhất một lượt trong kế hoạch tự tính
-    let has_plan = yp.total() > 0;
-    let (done_n, in_progress_n, overdue_n) = (yp.done, yp.in_progress(), yp.overdue);
-    let plan_empty = "Chưa có lượt bảo trì nào";
-    let no_history_note = (yp.no_history > 0).then(|| {
-        view! {
-            <CardNote text=format!(
-                "{} thiết bị có tần suất nhưng chưa bảo trì lần nào nên chưa tính được kỳ",
-                fmt_int(yp.no_history)
-            ) />
-        }
-    });
-    let upcoming = if data.upcoming.is_empty() {
+
+/// Danh sách "Sắp đến hạn" (dùng ở Tổng quan và trang chủ).
+pub fn upcoming_list(items: Vec<crate::api::dashboard::UpcomingItem>) -> AnyView {
+    if items.is_empty() {
         view! { <p class="py-10 text-center text-sm text-slate-500">"Không có thiết bị nào sắp đến hạn."</p> }
             .into_any()
     } else {
-        let rows = data
-            .upcoming
+        let rows = items
             .into_iter()
             .map(|item| {
                 let href = format!("/equipment/{}", item.code);
@@ -135,13 +119,15 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
             })
             .collect_view();
         view! { <ul class="divide-y divide-white/5">{rows}</ul> }.into_any()
-    };
+    }
+}
 
-    let recent = if data.recent.is_empty() {
+/// Danh sách "Hoạt động gần đây" (dùng ở Tổng quan và trang chủ).
+pub fn recent_list(items: Vec<crate::api::dashboard::RecentItem>) -> AnyView {
+    if items.is_empty() {
         view! { <p class="py-10 text-center text-sm text-slate-500">"Chưa có hoạt động nào."</p> }.into_any()
     } else {
-        let rows = data
-            .recent
+        let rows = items
             .into_iter()
             .map(|item| {
                 let meta = format!(
@@ -158,7 +144,29 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
             })
             .collect_view();
         view! { <ul class="divide-y divide-white/5">{rows}</ul> }.into_any()
-    };
+    }
+}
+
+#[component]
+fn DashboardBody(data: DashboardData) -> impl IntoView {
+    let year = data.year;
+    let month = data.month;
+    let yp = data.year_plan.clone();
+    let mp = data.month_plan.clone();
+    // Ba thẻ thực hiện chỉ có số khi năm đó có ít nhất một lượt trong kế hoạch tự tính
+    let has_plan = yp.total() > 0;
+    let (done_n, in_progress_n, overdue_n) = (yp.done, yp.in_progress(), yp.overdue);
+    let plan_empty = "Chưa có lượt bảo trì nào";
+    let no_history_note = (yp.no_history > 0).then(|| {
+        view! {
+            <CardNote text=format!(
+                "{} thiết bị có tần suất nhưng chưa bảo trì lần nào nên chưa tính được kỳ",
+                fmt_int(yp.no_history)
+            ) />
+        }
+    });
+    let upcoming = upcoming_list(data.upcoming);
+    let recent = recent_list(data.recent);
         // Biểu đồ cột chỉ hiện thông báo khi năm đó chưa có kế hoạch năm
     let chart_message = if mp.total() > 0 {
         String::new()

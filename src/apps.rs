@@ -182,6 +182,7 @@ pub const FEATURE_FNS: &[(&str, &str)] = &[
     ("get_stage", "events.stage"),
     ("load_banquet", "banquet.view"),
     ("load_banquet_week", "banquet.view"),
+    ("upcoming_banquet", "banquet.view"),
     ("preview_banquet_sync", "banquet.sync"),
     ("commit_banquet_sync", "banquet.sync"),
     ("scan_mail", "mail.scan"),

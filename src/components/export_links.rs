@@ -6,7 +6,7 @@ use crate::api::equipment::EquipmentFilter;
 use crate::api::history::HistoryFilter;
 use crate::api::export::{annual_query, equipment_query, export_href, history_query, monthly_query, DATASETS};
 use crate::api::monthly::{current_month, MonthlyFilter};
-use crate::state::{AppState, YEARS};
+use crate::state::{feature_visible, AppState, FeaturesContext, YEARS};
 
 /// Hai nút tải xuống. `large = false` là dạng gọn đặt cạnh tiêu đề trang.
 ///
@@ -59,7 +59,9 @@ pub fn DownloadButtons(
 pub fn ExportLinks(dataset: &'static str, #[prop(into)] query: Signal<String>) -> impl IntoView {
     let csv = Signal::derive(move || export_href(dataset, "csv", &query.get()));
     let xlsx = Signal::derive(move || export_href(dataset, "xlsx", &query.get()));
-    view! { <DownloadButtons csv=csv xlsx=xlsx /> }
+    let features = expect_context::<FeaturesContext>();
+    // Tính năng "Tải file CSV/Excel" bị tắt thì ẩn nút tải ở mọi trang
+    view! { {move || feature_visible(features, Some("maintenance.export")).then(|| view! { <DownloadButtons csv=csv xlsx=xlsx /> })} }
 }
 
 /// Bảng xuất dữ liệu ở trang Nhập / Xuất: chọn bộ dữ liệu, năm, tháng rồi tải.

@@ -311,6 +311,13 @@ Database (Neon) ở xa server nên MỖI truy vấn nối tiếp cộng thêm đ
 - **Pool** (`server/db.rs`): không ping mỗi lần lấy kết nối nữa; chỉ ping khi kết nối đã rỗi từ `PING_IF_IDLE_SECS` (15 giây) trở lên. Kết nối rỗi quá `idle_timeout` (240 giây) vẫn bị đóng trước ngưỡng ~5 phút của Neon.
 - Đo thử bằng database giả lập độ trễ (RTT 50 ms) trên 1.500 thiết bị + 18.000 dòng lịch sử, thời gian dựng trang phía server (SSR): Tổng quan `/` 1,48 → 0,45 s; `/dashboard` 1,19 → 0,35 s; Kế hoạch năm 0,72 → 0,29 s; Lịch tháng 0,97 → 0,29 s; Lịch sử 1,20 → 0,20 s; Thiết bị 0,59 → 0,27 s. Đây là số đo trên máy thử với độ trễ MÔ PHỎNG, không phải số đo trên Render + Neon thật.
 
+## 9e. Tính năng bị tắt thì ẩn; trang chủ theo quyền
+
+- `my_features()` (`api/apps.rs`, mọi tài khoản đăng nhập) trả khóa các tính năng tài khoản được dùng, tính bằng `server::apps::allowed_feature_keys` (app bật + đúng vai trò VÀ tính năng bật + đúng vai trò; ADMIN luôn thấy tất cả). Chỉ đọc bộ nhớ đệm cài đặt nên không tốn truy vấn. Client giữ trong `state::FeaturesContext`; `feature_visible`, `app_has_feature`, `nav_item_visible` quyết định hiện/ẩn. Đang tải hoặc lỗi thì coi là hiện (quyền thật vẫn do server chặn từng hàm và từng trang).
+- Đã ẩn theo tính năng: mục menu con của BẢO TRÌ (`nav_item_visible`; Nhập / Xuất hiện khi còn `export` hoặc `import`), mục chính của app khi app hết tính năng nào dùng được (BẢO TRÌ trỏ vào mục con đầu tiên còn dùng được), nút Thêm/Xóa lịch sử (`history_edit`), nút Thêm/Sửa/Ẩn thiết bị (`equipment_edit`), nút tải CSV/Excel (`export`), phần nhập file (`import`, và chỉ quản trị viên). Không còn khung giải thích "Chỉ quản trị viên được nhập dữ liệu" hay dải vàng "Ứng dụng đang tắt".
+- Trang chủ `/` (`src/home/blocks.rs`): hàng lối tắt (`config::SHORTCUTS`, mỗi lối tắt gắn tính năng) + khối theo tính năng: thẻ số, biểu đồ tuần, sắp đến hạn (5 dòng), theo nhóm = `maintenance.overview`; lịch tiệc 7 ngày (`upcoming_banquet`) = `banquet.view`; sự kiện tuần này (`load_week`) = `events.week`; hoạt động gần đây (`home_recent_activity`) = mọi tài khoản đăng nhập. Khối của tính năng bị tắt không được dựng và không gọi dữ liệu. 6 ô "SẮP CÓ" cũ đã bỏ. Trang `/dashboard` giữ nguyên.
+- Test: `server::apps::tests::viewer_features_follow_switches_and_roles`, `home::config::tests::shortcuts_point_at_real_features`; `tests/security_audit.rs` thêm `my_features`, `home_recent_activity`; `tests/app_isolation.rs` thêm `upcoming_banquet`.
+
 ## 10. Chạy test
 
 Yêu cầu: Rust nightly (theo `rust-toolchain.toml`), target `wasm32-unknown-unknown`.

@@ -5,7 +5,7 @@ use leptos_router::{
     path,
 };
 
-use crate::api::apps::my_apps;
+use crate::api::apps::{my_apps, my_features};
 use crate::api::auth::current_user;
 use crate::components::layout::{AppLayout, Frame};
 use crate::components::slow_hint::{SlowCount, SlowHint, SlowSpinner};
@@ -15,7 +15,7 @@ use crate::pages::{
     import_export::ImportExportPage, login::LoginPage, monthly::MonthlyPage,
     not_found::NotFoundPage, settings::SettingsPage,
 };
-use crate::state::{AppState, AppsContext, UserContext};
+use crate::state::{AppState, AppsContext, FeaturesContext, UserContext};
 use crate::components::toast::Toasts;
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
@@ -52,6 +52,9 @@ pub fn App() -> impl IntoView {
     // Các app người dùng được vào: menu và trang hub dùng chung
     let apps = Resource::new(|| (), |_| my_apps());
     provide_context(AppsContext(apps));
+    // Các tính năng được dùng: ẩn menu con, nút và khối trang chủ của tính năng bị tắt
+    let features = Resource::new(|| (), |_| my_features());
+    provide_context(FeaturesContext(features));
 
     // Cờ "đang chuyển trang": Router bật khi bắt đầu điều hướng, tắt khi trang mới đã tải xong
     let (is_routing, set_is_routing) = signal(false);
