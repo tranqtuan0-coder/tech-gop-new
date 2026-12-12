@@ -8,7 +8,7 @@ use leptos_router::{
 use crate::api::apps::{my_apps, my_features};
 use crate::api::auth::current_user;
 use crate::components::layout::{AppLayout, Frame};
-use crate::components::slow_hint::{SlowCount, SlowHint, SlowSpinner};
+use crate::components::slow_hint::{RoutingMarker, SlowSpinner};
 use crate::pages::{
     annual::AnnualPage, change_password::ChangePasswordPage, dashboard::DashboardPage,
     equipment::EquipmentPage, equipment_detail::EquipmentDetailPage, history::HistoryPage, repairs::RepairsPage,
@@ -45,7 +45,6 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
     provide_context(AppState::new());
     provide_context(Toasts::new());
-    provide_context(SlowCount::new());
     // Người dùng hiện tại: tải một lần, mọi trang dùng chung qua context
     let user = Resource::new(|| (), |_| current_user());
     provide_context(UserContext(user));
@@ -67,8 +66,8 @@ pub fn App() -> impl IntoView {
             <div class="route-progress">
                 <RoutingProgress is_routing max_time=std::time::Duration::from_millis(1500) />
             </div>
-            {move || is_routing.get().then(|| view! { <SlowHint /> })}
-            // Vòng xoay duy nhất của cả ứng dụng (mọi SlowHint chỉ báo về bộ đếm)
+            {move || is_routing.get().then(|| view! { <RoutingMarker /> })}
+            // Vòng xoay duy nhất của cả ứng dụng: hiện khi có khung xương/dấu chuyển trang (data-slow-hint) nằm trên trang >= 2 giây
             <SlowSpinner />
             // Đường dẫn không khớp route nào (và không phải file tĩnh) -> trang 404 trong khung giao diện
             <Routes fallback=|| view! { <Frame><NotFoundPage /></Frame> }>
