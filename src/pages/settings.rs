@@ -4,7 +4,6 @@ use leptos_router::hooks::use_query_map;
 use crate::api::auth::CurrentUser;
 use crate::api::settings::{role_badge_class, role_label};
 use crate::components::equipment_table::TableSkeleton;
-use crate::components::page::PageHeader;
 use crate::components::settings_accounts::AccountsPanel;
 use crate::components::settings_apps::AppsPanel;
 use crate::components::settings_logs::{AuditPanel, ExportLogPanel, LoginLogPanel};
@@ -17,10 +16,7 @@ pub fn SettingsPage() -> impl IntoView {
     let user = expect_context::<UserContext>();
 
     view! {
-        <PageHeader
-            title="Cài đặt"
-            description="Thông tin tài khoản của bạn. Quản trị viên còn quản lý người dùng và xem nhật ký."
-        />
+        // Không có tiêu đề trang: tên trang đã nằm ở menu (QUẢN TRỊ / tab đang chọn)
         // UserContext là Resource: phải đọc trong Suspense để server và client hydrate khớp nhau
         <Suspense fallback=|| view! { <TableSkeleton /> }>
             {move || match user.0.get() {
