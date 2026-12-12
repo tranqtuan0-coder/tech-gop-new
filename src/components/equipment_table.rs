@@ -1,7 +1,6 @@
 use leptos::prelude::*;
 
 use crate::api::equipment::{EquipmentFilter, EquipmentRows};
-use crate::components::slow_hint::SlowHint;
 
 /// Khung chờ khi đang tải dữ liệu.
 #[component]
@@ -10,9 +9,8 @@ pub fn TableSkeleton() -> impl IntoView {
         .map(|_| view! { <div class="h-11 animate-pulse rounded-lg bg-white/5"></div> })
         .collect_view();
     view! {
-        <div class="space-y-2 rounded-none border-y border-white/10 bg-slate-900/60 p-3 sm:rounded-2xl sm:border sm:p-4" aria-busy="true">
+        <div class="space-y-2 rounded-none border-y border-white/10 bg-slate-900/60 p-3 sm:rounded-2xl sm:border sm:p-4" aria-busy="true" data-slow-hint="">
             {rows}
-            <SlowHint />
         </div>
     }
 }

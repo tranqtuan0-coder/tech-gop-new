@@ -149,7 +149,6 @@ pub async fn list(pool: &PgPool, year: i32, f: &HistoryFilter, today: NaiveDate)
             let next = if is_latest { freq.filter(|m| *m > 0).and_then(|months| plan::next_due(date, months)) } else { None };
             HistoryItem {
                 deletable: origin != ORIGIN_SHEET,
-                future: date > today,
                 next_overdue: next.is_some_and(|d| d < today),
                 next_due: next.map(dmy).unwrap_or_default(),
                 id,

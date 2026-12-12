@@ -211,6 +211,8 @@ pub async fn set_password(
     .await?;
 
     tx.commit().await?;
+    // Sau khi ghi xong: phiên cũ trong bộ nhớ đệm không còn đúng (đổi quyền, khóa, đặt lại mật khẩu)
+    crate::server::auth::session::clear_cache();
     Ok(())
 }
 

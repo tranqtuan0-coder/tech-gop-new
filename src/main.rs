@@ -121,6 +121,8 @@ async fn main() {
         .layer(middleware::from_fn(require_login))
         // Lớp ngoài cùng: chặn yêu cầu ghi từ trang khác (CSRF) và gắn tiêu đề bảo mật cho mọi phản hồi
         .layer(middleware::from_fn(security_layer))
+        // Ngoài cùng: đo thời gian xử lý mỗi yêu cầu (tiêu đề Server-Timing, log yêu cầu chậm)
+        .layer(middleware::from_fn(maintenance_dashboard::server::timing::timing_layer))
         .with_state(leptos_options);
 
     log!("listening on http://{}", &addr);

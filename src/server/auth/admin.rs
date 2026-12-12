@@ -190,6 +190,8 @@ pub async fn update(
     .await?;
 
     tx.commit().await?;
+    // Sau khi ghi xong: phiên cũ trong bộ nhớ đệm không còn đúng (đổi quyền, khóa, đặt lại mật khẩu)
+    crate::server::auth::session::clear_cache();
     Ok(locked.username)
 }
 
@@ -233,6 +235,8 @@ pub async fn set_active(pool: &PgPool, actor: Uuid, target_id: Uuid, active: boo
     .await?;
 
     tx.commit().await?;
+    // Sau khi ghi xong: phiên cũ trong bộ nhớ đệm không còn đúng (đổi quyền, khóa, đặt lại mật khẩu)
+    crate::server::auth::session::clear_cache();
     Ok(locked.username)
 }
 
@@ -275,6 +279,8 @@ pub async fn reset_password(pool: &PgPool, actor: Uuid, target_id: Uuid) -> Resu
     .await?;
 
     tx.commit().await?;
+    // Sau khi ghi xong: phiên cũ trong bộ nhớ đệm không còn đúng (đổi quyền, khóa, đặt lại mật khẩu)
+    crate::server::auth::session::clear_cache();
     Ok((locked.username, temp))
 }
 /// Mở khóa đăng nhập tạm thời (xóa các lần sai gần đây của tài khoản). Trả về tên đăng nhập.

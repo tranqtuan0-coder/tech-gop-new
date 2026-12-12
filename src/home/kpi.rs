@@ -187,6 +187,8 @@ mod tests {
             week_plan: vec![],
             monthly_plan: vec![1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             upcoming: vec![],
+            overdue: vec![],
+            overdue_total: 0,
             recent: vec![],
         }
     }
