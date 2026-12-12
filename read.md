@@ -283,7 +283,7 @@ Kế hoạch năm và Lịch tháng **không còn là dữ liệu nhập tay**. 
 
 - `load_devices(pool, search, group, from, to)`: thiết bị đang quản lý có tần suất, kèm ngày bảo trì gần nhất của TOÀN BỘ lịch sử và các ngày nằm trong kỳ xem. `load_one` cho trang chi tiết.
 - `due_dates(last, freq, from, to)`: `last + k × freq` (k ≥ 1), cộng thẳng từ `last` bằng `chrono::Months` nên không lệch ngày cuối tháng (31/01 + 2 tháng = 31/03).
-- `compute_cells(device, ranges, today)`: mỗi khoảng (tháng hoặc tuần ISO) thành `PlanCell::Done` (có ngày bảo trì trong khoảng, hiện ngày gần nhất, `tip` liệt kê hết), `PlanCell::Due { overdue }` (có kỳ đến hạn, chưa làm) hoặc `Empty`. Kỳ cũ hơn ngày gần nhất không được dựng lại.
+- `compute_cells(device, ranges, today)`: mỗi khoảng (tháng, hoặc tuần cắt theo ranh giới tháng) thành `PlanCell::Done` (có ngày bảo trì trong khoảng, hiện ngày gần nhất, `tip` liệt kê hết), `PlanCell::Due { overdue }` (có kỳ đến hạn, chưa làm) hoặc `Empty`. Kỳ cũ hơn ngày gần nhất không được dựng lại.
 - `stats`, `matches_status`, `devices_per_cell`: tổng hợp cho trang, Tổng quan và biểu đồ. Đơn vị "lượt" = ô (thiết bị × tháng hoặc tuần).
 - Kiểu dữ liệu dùng chung nằm ở `src/api/plan.rs` (`PlanCell`, `PlanStats`, mã trạng thái lọc).
 - Hàm server còn lại cho phần này: `list_annual_plan`, `list_monthly_grid`, `month_calendar`, `dashboard_data` (số thẻ, biểu đồ, Sắp đến hạn), `get_equipment_detail` (khung Kế hoạch bảo trì); file xuất `export/annual`, `export/monthly`.

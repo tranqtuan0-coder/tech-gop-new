@@ -137,14 +137,14 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
     let year_plan = plan::stats(&year_items);
     let monthly_plan = plan::devices_per_cell(&year_items, 12);
 
-    // Tháng đang chọn: tính theo các tuần ISO của tháng
-    let weeks = crate::server::weeks::weeks_of_month(year, month as u32);
+    // Tháng đang chọn: các tuần có ngày trong tháng, mỗi tuần chỉ tính phần ngày thuộc tháng
+    let weeks = crate::server::weeks::weeks_in_month(year, month as u32);
     let month_plan = match (weeks.first(), weeks.last()) {
         (Some(first), Some(last)) => {
             let devices = plan::load_devices(pool, "", "", first.start, last.end)
                 .await
                 .map_err(db_error)?;
-            plan::stats(&plan::compute(devices, &plan::week_ranges(&weeks), today))
+            plan::stats(&plan::compute(devices, &plan::week_ranges(&weeks, year, month as u32), today))
         }
         _ => PlanStats::default(),
     };

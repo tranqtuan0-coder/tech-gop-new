@@ -15,7 +15,7 @@ use crate::state::AppState;
 const STATUS_OPTIONS: &[(&str, &str)] = &[
     ("pending", "Có kỳ chưa làm"),
     ("overdue", "Đã quá hạn"),
-    ("no_history", "Chưa có lịch sử bảo trì"),
+    ("no_history", "Chưa bảo trì"),
 ];
 
 /// Kế hoạch bảo trì năm: chỉ xem, tự tính từ tần suất và Lịch sử bảo trì (xem `server/auto_plan.rs`).

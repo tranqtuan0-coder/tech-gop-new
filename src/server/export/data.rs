@@ -6,7 +6,7 @@ use crate::api::equipment::{push_filters, sort_column, EquipmentFilter, FROM_CLA
 use crate::api::execution::{push_exec_inner, status_label, STATUS_FILTERS};
 use crate::api::export::ExportParams;
 use crate::server::auto_plan as plan;
-use crate::server::weeks::weeks_of_month;
+use crate::server::weeks::{weeks_in_month, weeks_of_month};
 
 /// Số dòng tối đa mỗi file.
 pub const MAX_ROWS: i64 = 20_000;
@@ -150,13 +150,13 @@ pub async fn monthly(pool: &PgPool, year: i32, month: i32, p: &ExportParams) -> 
     if !(1..=12).contains(&month) {
         return Err(ExportError::Invalid("Tháng không hợp lệ.".to_string()));
     }
-    let info = weeks_of_month(year, month as u32);
+    let info = weeks_in_month(year, month as u32);
     let (Some(first), Some(last)) = (info.first(), info.last()) else {
         return Err(ExportError::Invalid("Tháng không có tuần nào.".to_string()));
     };
     let today = plan::today(pool).await?;
     let devices = plan::load_devices(pool, &p.search, &p.group, first.start, last.end).await?;
-    let items: Vec<plan::Computed> = plan::compute(devices, &plan::week_ranges(&info), today)
+    let items: Vec<plan::Computed> = plan::compute(devices, &plan::week_ranges(&info, year, month as u32), today)
         .into_iter()
         .filter(|c| c.cells.iter().any(|x| !x.is_empty()))
         .collect();

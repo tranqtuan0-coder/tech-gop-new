@@ -390,10 +390,10 @@ Mọi chỉnh sửa dùng quy trình ở mục 6 (xem kết quả, hoàn tác, g
 2. Lấy **ngày bảo trì gần nhất** của thiết bị trong Lịch sử bảo trì (dữ liệu đồng bộ từ Google Sheet, khớp theo ID thiết bị, không phân biệt hoa thường). Kỳ đến hạn = ngày gần nhất + 1 × tần suất, + 2 × tần suất... Ví dụ gần nhất 01/01/2026, tần suất 6 tháng: đến hạn 01/07/2026, rồi 01/01/2027.
 3. Mỗi ô (tháng ở Kế hoạch năm, tuần ISO ở Lịch tháng): nếu Lịch sử bảo trì **đã có ngày bảo trì trong ô** thì hiện **ngày đó** (xanh, dd/mm); chưa có mà có kỳ đến hạn rơi vào ô thì hiện **X** (vàng = chưa quá hạn, đỏ = ngày dự kiến đã qua); còn lại để trống.
 4. Kỳ đã quá hạn mà chưa làm thì các kỳ sau cộng dồn theo chuỗi (ngày gần nhất + 1×, 2×, 3×... tần suất), kỳ nào chưa làm đều hiện X.
-5. Thiết bị có tần suất nhưng **chưa có dòng nào** trong Lịch sử bảo trì: không lên lịch, hiện ghi chú "Chưa có lịch sử bảo trì nên chưa tính được kỳ". Bộ lọc Trạng thái có mục "Chưa có lịch sử bảo trì" để tìm các thiết bị này.
+5. Thiết bị có tần suất nhưng **chưa có dòng nào** trong Lịch sử bảo trì: không lên lịch, hiện ghi chú "Chưa bảo trì". Bộ lọc Trạng thái có mục "Chưa bảo trì" để tìm các thiết bị này.
 6. Kỳ đến hạn **trước** ngày bảo trì gần nhất không được dựng lại (không có căn cứ), nên quá khứ chỉ hiện những lần bảo trì có thật.
 7. "Quá hạn" = ngày dự kiến nhỏ hơn hôm nay (giờ Việt Nam).
-8. Tuần ISO thuộc tháng chứa ngày thứ Năm của nó, nên một kỳ ngày 02/01 có thể hiện ở tuần 53 của tháng 12 trong Lịch tháng nhưng ở tháng 1 trong Kế hoạch năm.
+8. Lịch tháng chia theo tuần thứ Hai đến Chủ nhật (số tuần theo ISO 8601). Tuần vắt qua hai tháng hiện ở cả hai tháng, mỗi tháng chỉ tính các ngày thuộc tháng đó, nên 02/01/2027 chỉ nằm ở tháng 1/2027 (tuần 53), cùng kết quả với Kế hoạch năm.
 
 **Cách dùng.** Để kế hoạch đúng, cần (a) đặt tần suất cho thiết bị (trang Thiết bị → Sửa, hoặc cột TẦN SUẤT BẢO TRÌ trong sheet danh sách thiết bị), (b) đồng bộ sheet Lịch sử bảo trì ở Cài đặt → Nguồn dữ liệu. Bộ lọc ở hai trang: tìm kiếm, nhóm, trạng thái ("Có kỳ chưa làm", "Đã quá hạn", "Chưa có lịch sử bảo trì").
 

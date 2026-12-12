@@ -187,7 +187,7 @@ fn DetailBody(
                     value=match next_text {
                         Some(d) if overdue => format!("{d} (đã quá hạn)"),
                         Some(d) => d,
-                        None => "Chưa tính được (chưa có lịch sử bảo trì)".to_string(),
+                        None => "Chưa bảo trì".to_string(),
                     }
                 />
             </dl>

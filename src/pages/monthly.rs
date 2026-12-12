@@ -78,7 +78,7 @@ pub fn MonthlyPage() -> impl IntoView {
     view! {
         <PageHeader
             title="Lịch bảo trì tháng"
-            description="Tự tính từ tần suất và ngày bảo trì gần nhất. Tuần theo chuẩn ISO 8601: bắt đầu từ thứ Hai, tính vào tháng chứa ngày thứ Năm của tuần đó."
+            description="Tự tính từ tần suất và ngày bảo trì gần nhất. Tuần bắt đầu từ thứ Hai (số tuần theo ISO 8601). Tuần vắt qua hai tháng hiện ở cả hai tháng, mỗi tháng chỉ tính các ngày thuộc tháng đó."
         >
             // Nhãn tháng và link Xuất phụ thuộc Resource (tháng hiện tại): bọc Suspense để hydrate khớp
             <Suspense fallback=|| view! { <div class="h-9 w-64"></div> }>

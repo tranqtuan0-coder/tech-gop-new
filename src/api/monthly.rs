@@ -116,7 +116,7 @@ fn month_weeks(year: i32, month: i32) -> Result<Vec<crate::server::weeks::WeekIn
     if !(2000..=2100).contains(&year) || !(1..=12).contains(&month) {
         return Err(ServerFnError::new("Năm hoặc tháng không hợp lệ"));
     }
-    Ok(crate::server::weeks::weeks_of_month(year, month as u32))
+    Ok(crate::server::weeks::weeks_in_month(year, month as u32))
 }
 
 #[cfg(feature = "ssr")]
@@ -171,7 +171,7 @@ pub async fn list_monthly_grid(
     let devices = plan::load_devices(pool, &filter.search, &filter.group, from, to)
         .await
         .map_err(db_error)?;
-    let all = plan::compute(devices, &plan::week_ranges(&info), today);
+    let all = plan::compute(devices, &plan::week_ranges(&info, year, month as u32), today);
     let stats = plan::stats(&all);
 
     let matching: Vec<plan::Computed> = all
@@ -231,7 +231,7 @@ pub async fn month_calendar(
     let today = plan::today(pool).await.map_err(db_error)?;
 
     let devices = plan::load_devices(pool, &search, &group, from, to).await.map_err(db_error)?;
-    let all = plan::compute(devices, &plan::week_ranges(&info), today);
+    let all = plan::compute(devices, &plan::week_ranges(&info, year, month as u32), today);
 
     let mut count = 0usize;
     let mut truncated = false;
