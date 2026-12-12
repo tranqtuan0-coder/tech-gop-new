@@ -115,21 +115,44 @@ html:not([data-hydrated]) body::before {
 .route-progress progress::-webkit-progress-bar { background: transparent; }
 .route-progress progress::-webkit-progress-value { background: #22d3ee; transition: width 0.2s; }
 .route-progress progress::-moz-progress-bar { background: #22d3ee; }
-/* Dòng báo "đang kết nối database" khi chuyển trang chậm: dưới thanh tiến trình */
-.route-slow {
+/* Vòng tròn xoay khi tải chậm (SlowHint): góc phải phía dưới màn hình.
+   Điện thoại có thanh menu dưới cùng (3.5rem) nên nâng lên để không bị che. */
+.slow-spinner {
   position: fixed;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
+  right: 16px;
+  bottom: calc(3.5rem + 16px + env(safe-area-inset-bottom));
   z-index: 9998;
-  max-width: 90vw;
-  padding: 2px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
   border-radius: 9999px;
   background: #0a0f1c;
-  color: #e2e8f0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
-.route-slow .slow-hint { margin: 0; color: #e2e8f0; }
+.slow-spinner__ring {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 3px solid rgba(34, 211, 238, 0.25);
+  border-top-color: #22d3ee;
+  animation: slow-spin 0.8s linear infinite;
+}
+@keyframes slow-spin {
+  to { transform: rotate(360deg); }
+}
+@media (min-width: 768px) {
+  .slow-spinner { bottom: 16px; }
+}
+
+/* Điện thoại có thanh menu dưới cùng: chừa chỗ để nội dung cuối trang không bị che */
+@media (max-width: 767px) {
+  body:has(.bottom-nav) {
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
 
 /* Băng báo lỗi nghiêm trọng (panic): nền tối, viền hổ phách, đọc được trên mọi nền trang */
 .crash-banner {

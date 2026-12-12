@@ -108,7 +108,7 @@ async fn app_hub_toggles_apps_independently() {
         assert_eq!(c.status("POST", p, &viewer_tok).await.0, 200, "{p}");
     }
     let (s, loc) = c.status("GET", "/events/admin", &viewer_tok).await;
-    assert_eq!((s, loc.as_str()), (303, "/?app=mail&why=role"));
+    assert_eq!((s, loc.as_str()), (303, "/apps?app=mail&why=role"));
     assert_eq!(c.status("POST", "/api/mail/scan_mail123", &viewer_tok).await.0, 403);
     assert_eq!(c.status("GET", "/events/admin", &admin_tok).await.0, 200);
 
@@ -120,7 +120,7 @@ async fn app_hub_toggles_apps_independently() {
     assert_eq!(c.status("POST", "/api/maintenance/list_equipment123", &admin_tok).await.0, 200);
     for tok in [&editor_tok, &viewer_tok] {
         let (s, loc) = c.status("GET", "/dashboard", tok).await;
-        assert_eq!((s, loc.as_str()), (303, "/?app=maintenance&why=off"));
+        assert_eq!((s, loc.as_str()), (303, "/apps?app=maintenance&why=off"));
         assert_eq!(c.status("GET", "/equipment/A1", tok).await.0, 303);
         assert_eq!(c.status("POST", "/api/maintenance/list_equipment123", tok).await.0, 403);
     }
@@ -187,7 +187,7 @@ async fn app_hub_toggles_apps_independently() {
             continue;
         }
         let (s, loc) = c.status("GET", "/equipment/A1", tok).await;
-        assert_eq!((s, loc.as_str()), (303, "/?app=maintenance&why=off&feature=maintenance.equipment_view"));
+        assert_eq!((s, loc.as_str()), (303, "/apps?app=maintenance&why=off&feature=maintenance.equipment_view"));
         assert_eq!(c.status("POST", "/api/maintenance/list_equipment123", tok).await.0, 403);
         // các tính năng khác của cùng app và các app khác vẫn chạy
         assert_eq!(c.status("GET", "/dashboard", tok).await.0, 200);
@@ -228,7 +228,7 @@ async fn app_hub_toggles_apps_independently() {
     // 8e. Tắt cả app thắng tính năng: chuyển hướng ở mức app, không nêu tính năng. Admin vẫn vào được
     apps::set_enabled(&pool, admin_id, "events", false).await.unwrap();
     let (s, loc) = c.status("GET", "/events/7/stage", &editor_tok).await;
-    assert_eq!((s, loc.as_str()), (303, "/?app=events&why=off"));
+    assert_eq!((s, loc.as_str()), (303, "/apps?app=events&why=off"));
     assert_eq!(c.status("GET", "/events/7/stage", &admin_tok).await.0, 200);
     apps::set_enabled(&pool, admin_id, "events", true).await.unwrap();
 

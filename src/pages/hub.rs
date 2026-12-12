@@ -1,4 +1,4 @@
-//! Trang hub ("/"): các app người dùng được vào. App tắt hoặc không đủ quyền thì không hiện.
+//! Trang hub ("/apps"): các app người dùng được vào. App tắt hoặc không đủ quyền thì không hiện.
 
 use leptos::prelude::*;
 use leptos_router::components::A;

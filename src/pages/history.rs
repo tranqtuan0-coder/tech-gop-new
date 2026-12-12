@@ -13,6 +13,7 @@ use crate::components::execution_table::ExecutionTable;
 use crate::components::form::FilterSelect;
 use crate::components::icons::{Icon, IconKind};
 use crate::components::page::PageHeader;
+use crate::components::year_select::YearSelect;
 use crate::state::{AppState, UserContext};
 use crate::api::export::executions_query;
 use crate::components::export_links::ExportLinks;
@@ -159,6 +160,7 @@ pub fn HistoryPage() -> impl IntoView {
             title="Thực hiện bảo trì"
             description="Lịch tuần là kế hoạch. Kết quả thực hiện (hoàn thành, đang làm, hủy) được ghi nhận riêng ở đây."
         >
+            <YearSelect />
             <ExportLinks dataset="executions" query=Signal::derive(move || executions_query(state.year.get(), &filter.get())) />
         </PageHeader>
         <div class="space-y-3 rounded-2xl border border-white/10 bg-slate-900/60 p-4">

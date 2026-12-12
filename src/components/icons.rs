@@ -20,6 +20,9 @@ pub enum IconKind {
     Close,
     Edit,
     Trash,
+    Banquet,
+    ChevronUp,
+    Apps,
 }
 
 impl IconKind {
@@ -46,6 +49,9 @@ impl IconKind {
             IconKind::Close => "M6 6l12 12 M18 6L6 18",
             IconKind::Edit => "M4 20h4L19 9l-4-4L4 16z M14 6l4 4",
             IconKind::Trash => "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3",
+            IconKind::ChevronUp => "M6 15l6-6 6 6",
+            IconKind::Apps => "M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",
+            IconKind::Banquet => "M5 14a7 7 0 0 1 14 0 M12 7V5 M3 14h18 M2 18h20",
         }
     }
 }

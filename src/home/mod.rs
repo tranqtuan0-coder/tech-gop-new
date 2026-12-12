@@ -1,4 +1,4 @@
-//! Homepage ("/"): standalone dark dashboard (top bar, menu, KPI cards, panels, footer).
+//! Homepage ("/", cũng mở được ở "/overview"): standalone dark dashboard (top bar, menu, KPI cards, panels, footer).
 pub mod config;
 pub mod kpi;
 pub mod widgets;
@@ -9,7 +9,9 @@ use crate::api::dashboard::dashboard_data;
 use crate::browser::hard_navigate;
 use crate::components::app_header::{now_hhmm, AppHeader};
 use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
-use crate::state::{AppState, UserContext};
+use crate::components::year_select::YearSelect;
+use crate::state::{app_visible, AppState, AppsContext, UserContext};
+use leptos_router::components::A;
 use config::{FOOTER_RIGHT, PANELS};
 use kpi::KpiRow;
 use widgets::PanelFrame;
@@ -18,6 +20,7 @@ use widgets::PanelFrame;
 pub fn HomePage() -> impl IntoView {
     let state = expect_context::<AppState>();
     let user = expect_context::<UserContext>();
+    let apps = expect_context::<AppsContext>();
 
     // Same safety net as Frame: session expired while the page is open.
     Effect::new(move |_| {
@@ -38,7 +41,19 @@ pub fn HomePage() -> impl IntoView {
     view! {
         <div class="flex min-h-screen flex-col overflow-x-hidden bg-[#0a0f1c] text-slate-100">
             <AppHeader />
-            <main class="flex-1 space-y-4 px-4 py-4 lg:px-6">
+            // Điện thoại: lề hẹp để thấy được nhiều nội dung chính hơn
+            <main class="flex-1 space-y-3 px-2 py-2 sm:space-y-4 sm:px-4 sm:py-4 lg:px-6">
+                // Số liệu thuộc app Bảo trì: khi app đó tắt hoặc không đủ quyền thì báo rõ thay vì hiện lỗi tải
+                {move || (!app_visible(apps, Some("maintenance"))).then(|| view! {
+                    <p class="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-sm text-amber-200" role="status">
+                        "Ứng dụng Bảo trì đang tắt hoặc bạn chưa có quyền dùng. Chọn ứng dụng khác ở "
+                        <A href="/apps" attr:class="underline">"Tất cả ứng dụng"</A>
+                        "."
+                    </p>
+                })}
+                <div class="flex justify-end">
+                    <YearSelect />
+                </div>
                 <Transition fallback=|| view! { <TableSkeleton /> }>
                     {move || {
                         data.get().map(|r| match r {
@@ -47,7 +62,7 @@ pub fn HomePage() -> impl IntoView {
                         })
                     }}
                 </Transition>
-                <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div class="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {PANELS.iter().map(|p| view! { <PanelFrame panel=p /> }).collect_view()}
                 </div>
             </main>

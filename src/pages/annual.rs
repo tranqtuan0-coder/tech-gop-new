@@ -11,6 +11,7 @@ use crate::components::form::FilterSelect;
 use crate::components::icons::{Icon, IconKind};
 use crate::components::modal::Modal;
 use crate::components::page::PageHeader;
+use crate::components::year_select::YearSelect;
 use crate::components::toast::Toasts;
 use crate::state::{AppState, UserContext};
 use crate::api::export::annual_query;
@@ -103,6 +104,7 @@ pub fn AnnualPage() -> impl IntoView {
             title="Kế hoạch bảo trì năm"
             description="Bấm vào ô tháng để bật hoặc tắt. Thay đổi chỉ được ghi khi bạn bấm Lưu."
         >
+        <YearSelect />
         <ExportLinks dataset="annual" query=Signal::derive(move || annual_query(state.year.get(), &filter.get())) />
             // Phụ thuộc UserContext (Resource) nên phải nằm trong Suspense để server và client hydrate khớp nhau
             <Suspense fallback=|| ()>

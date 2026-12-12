@@ -1,7 +1,8 @@
 use leptos::prelude::*;
 
-/// Shows a small "connecting to the database" line if still mounted after `after_ms`.
-/// The timer lives in an Effect (never runs on the server), so server HTML and hydration both start hidden.
+/// Hiện một vòng tròn xoay ở góc phải phía dưới màn hình nếu còn đang tải sau `after_ms` mili giây
+/// (kiểu dáng ở `.slow-spinner` trong style/tailwind.css). Không có chữ: người dùng thấy ngay là đang tải.
+/// Bộ hẹn giờ nằm trong Effect (không bao giờ chạy trên server), nên HTML từ server và lúc hydrate đều bắt đầu ở trạng thái ẩn.
 #[component]
 pub fn SlowHint(#[prop(default = 2000)] after_ms: u64) -> impl IntoView {
     let show = RwSignal::new(false);
@@ -19,9 +20,9 @@ pub fn SlowHint(#[prop(default = 2000)] after_ms: u64) -> impl IntoView {
     });
     view! {
         {move || show.get().then(|| view! {
-            <p class="slow-hint mt-2 text-xs text-slate-400" role="status">
-                "Đang kết nối cơ sở dữ liệu… lần đầu sau khi rỗi có thể mất 5–10 giây."
-            </p>
+            <div class="slow-spinner" role="status" aria-label="Đang tải dữ liệu">
+                <span class="slow-spinner__ring"></span>
+            </div>
         })}
     }
 }

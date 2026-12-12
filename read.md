@@ -13,13 +13,13 @@ Hệ thống gồm ba lớp:
 
 | Lớp | Là gì | Bật/tắt được? |
 |---|---|---|
-| **Lõi** | Đăng nhập, đổi mật khẩu, trang hub `/`, Cài đặt `/settings`, các hàm dùng chung (`current_user`, `current_month`, …) | Không. Để quản trị viên không tự khóa mình ra khỏi hệ thống |
+| **Lõi** | Đăng nhập, đổi mật khẩu, trang danh sách ứng dụng `/apps`, Cài đặt `/settings`, các hàm dùng chung (`current_user`, `current_month`, …) | Không. Để quản trị viên không tự khóa mình ra khỏi hệ thống |
 | **App** | Một nhóm trang + một nhóm hàm server. Hiện có 4: `maintenance`, `events`, `banquet`, `mail` | Có, và có vai trò được dùng |
 | **Tính năng** | Một phần nhỏ trong app (ví dụ "Sửa lịch tháng", "Đồng bộ Google Sheet") | Có, và có vai trò được dùng |
 
 Quy tắc quyết định (một chỗ duy nhất: `decide` trong `src/server/apps.rs`):
 
-1. **ADMIN luôn được vào và xem được mọi thứ**, kể cả app/tính năng đang tắt (công tắc chỉ dành cho người khác). Trên hub, app đang tắt vẫn hiện cho admin kèm nhãn "Đang tắt · chỉ quản trị viên thấy".
+1. **ADMIN luôn được vào và xem được mọi thứ**, kể cả app/tính năng đang tắt (công tắc chỉ dành cho người khác). Trên `/apps`, app đang tắt vẫn hiện cho admin kèm nhãn "Đang tắt · chỉ quản trị viên thấy".
 2. Mục đang **tắt** thì chặn mọi vai trò khác.
 3. Vai trò khác chỉ được vào nếu có trong danh sách `allowed_roles` của mục đó.
 4. Chưa biết người dùng (`None`, chưa đăng nhập): chỉ bị chặn khi mục tắt. Việc bắt đăng nhập do lớp `require_login` và các hàm `require_*` lo.
@@ -53,7 +53,7 @@ yêu cầu → security_layer → require_login → guard → route/hàm server
 3. Đọc `snapshot` (cài đặt mọi app và tính năng, cache 10 giây).
 4. Chỉ tra phiên đăng nhập khi **thật sự cần biết vai trò** (xem `open_to_all` / `open_from`). Mặc định hầu hết yêu cầu không phải tra thêm database.
 5. `decide` cho app, rồi cho tính năng. Bị chặn thì:
-   - **Trang**: chuyển hướng 303 tới `/?app=<khóa app>&why=off|role` (thêm `&feature=<khóa tính năng>` nếu bị chặn ở mức tính năng). Trang hub hiện thông báo.
+   - **Trang**: chuyển hướng 303 tới `/apps?app=<khóa app>&why=off|role` (thêm `&feature=<khóa tính năng>` nếu bị chặn ở mức tính năng). Trang hub hiện thông báo.
    - **Hàm server `/api/...`**: trả 403 kèm câu tiếng Việt.
 6. Nếu **không đọc được cài đặt** (lỗi database), `guard` **cho qua** (fail-open): các hàm phía sau cũng cần database nên sẽ tự báo lỗi. Đây là lựa chọn có chủ đích; nếu muốn an toàn hơn thì đổi thành chặn, nhưng khi database lỗi cả hệ thống cũng không dùng được.
 
@@ -76,7 +76,7 @@ Nguồn duy nhất: `src/apps.rs` (`APPS`, `ROUTE_RULES`). Phần dưới là b�
 `/events/banquet`→banquet, `/events/admin`→mail, `/events`→events, và `/dashboard`, `/overview`, `/equipment`, `/maintenance`, `/import-export`, `/export` → maintenance.
 `/api/<khóa app>/...` → app có khóa đó. Mọi đường dẫn khác (kể cả `/`, `/login`, `/settings`, `/api/<hàm lõi>`) là lõi.
 
-Trang chủ `/` giờ là **hub** (`src/pages/hub.rs`). Trang KPI cũ chuyển sang `/overview`.
+Trang chủ `/` là **Tổng quan KPI** (`src/home`), như trước khi có hub. Danh sách ứng dụng (hub) ở `/apps` (`src/pages/hub.rs`); `/overview` là đường dẫn cũ của Tổng quan, vẫn mở được.
 
 ---
 
@@ -129,7 +129,7 @@ Nguồn duy nhất: `src/apps.rs` (`FEATURES`, `FEATURE_FNS`, `FEATURE_ROUTES`).
 Ghi chú:
 - Tính năng nào có "Trang/đường dẫn" là `—` thì chỉ chặn ở mức hàm server (nút vẫn hiện nhưng bấm sẽ nhận lỗi).
 - `/events/admin` và `/import-export` **không gắn tính năng** nào ở mức trang (chỉ xét ở mức app). `/import-export` chứa cả nhập lẫn tải file nên chặn ở mức hàm server.
-- Hàm lõi không thuộc tính năng nào: `current_month` (thanh trên dùng chung), `current_user` (Event Visual), toàn bộ `auth.rs`, `settings.rs`, `sheet_sources.rs`, `apps.rs`.
+- Hàm lõi không thuộc tính năng nào: `current_month` (lấy tháng hiện tại; dùng ở trang lịch tháng và các nút tải file, không còn dùng ở thanh trên), `current_user` (Event Visual), toàn bộ `auth.rs`, `settings.rs`, `sheet_sources.rs`, `apps.rs`.
 - "Đồng bộ Google Sheet" nằm trong app Bảo trì (theo tiền tố mã nguồn), còn **quản lý nguồn Google Sheet** (thêm/sửa link sheet) vẫn ở lõi Cài đặt.
 
 ---
@@ -174,7 +174,7 @@ Hệ quả bắt buộc:
 
 | File | Việc |
 |---|---|
-| `src/pages/hub.rs` | Trang `/`: thẻ app mà người dùng được vào; thông báo khi bị chuyển về từ `/?app=…&why=…&feature=…` |
+| `src/pages/hub.rs` | Trang `/apps`: thẻ app mà người dùng được vào; thông báo khi bị chuyển về từ `/apps?app=…&why=…&feature=…` |
 | `src/components/settings_apps.rs` | Tab "Ứng dụng" trong Cài đặt (chỉ ADMIN): công tắc + ô chọn vai trò cho app, và cho từng tính năng bên dưới. Tính năng chỉ hiện ô vai trò từ `min_role` trở lên |
 | `src/state.rs` | `AppsContext` (kết quả `my_apps`), `app_visible` |
 | `src/components/nav.rs`, `app_header.rs` | Menu chính/phụ ẩn mục của app đang tắt hoặc không đủ quyền. Khi đang tải hoặc lỗi thì **vẫn hiện** (không giấu nhầm) |
@@ -183,6 +183,35 @@ Hệ quả bắt buộc:
 Giới hạn đã biết: menu **chỉ ẩn theo app**, chưa ẩn theo tính năng. Nút của tính năng đã tắt (ví dụ nút "Sửa") vẫn hiện, bấm vào sẽ nhận 403 / thông báo lỗi từ server. Chặn thật nằm ở server, nên không có lỗ hổng quyền; chỉ là trải nghiệm chưa gọn. Muốn ẩn nút thì cần đưa danh sách tính năng được phép vào `AppsContext`.
 
 Tắt app A **không chạm** app B ở lớp chặn. Nhưng nếu một trang của A có gọi hàm server của B thì tắt B sẽ làm phần đó của trang A lỗi. Chưa rà soát đầy đủ điểm này [Chưa xác minh].
+
+### 7.1 Khung giao diện, thanh ứng dụng điện thoại, ô chọn năm
+
+Hướng dẫn tự sửa chữ/màu/kích thước cho người không chuyên nằm ở `README.md`, mục "Cách đổi giao diện" → 8. Phần dưới đây ghi **logic**.
+
+| Phần | Việc làm | Ghi chú kỹ thuật |
+|---|---|---|
+| `src/app.rs` | Bảng route. `/` và `/overview` → `home::HomePage` (Tổng quan); `/apps` → `pages::hub::HubPage`. Meta viewport có `viewport-fit=cover` | `viewport-fit=cover` để `env(safe-area-inset-bottom)` chừa chỗ cho thanh cử chỉ của điện thoại |
+| `src/components/app_header.rs` | `TopRow` (thanh trên mỏng), `MainMenu` + `SubMenu` (máy tính, `hidden … md:flex`), `BottomNav` (điện thoại, `md:hidden`) | `BottomNav` cố định ở đáy (`fixed inset-x-0 bottom-0`); nút trái bật/tắt `open`, danh sách `absolute bottom-full`; lớp phủ trong suốt `fixed inset-0` đóng danh sách khi bấm ra ngoài; một `Effect` theo `path` đóng danh sách sau khi chuyển trang. Dải tab bên phải là `sub_items(current)` trong `overflow-x-auto` |
+| `src/components/nav.rs` | `SECTIONS`, `MAINTENANCE_SUB`, `ADMIN_SUB`, `active_section(path)` | Dùng chung cho thanh máy tính và thanh điện thoại. Mục QUẢN TRỊ chỉ hiện cho ADMIN; mục có `app: Some(khóa)` ẩn theo `app_visible` |
+| `src/state.rs` | `YEARS`, `year_at_vn`, `clamp_year`, `current_year()`, `AppState.year` | Năm mặc định = năm hiện tại giờ Việt Nam (UTC+7). `year_at_vn` là hàm thuần, server và trình duyệt cùng dùng để năm lúc hydrate khớp bản render ở server. `clamp_year` ép về khoảng `YEARS` |
+| `src/components/year_select.rs` | `YearSelect`: ô chọn năm gắn với `AppState.year` | Thay cho ô năm trên thanh trên. Đặt trong `PageHeader` của Kế hoạch năm, Lịch sử, Dashboard và đầu Tổng quan `/` |
+| `src/components/segmented.rs` | Thanh tab dạng viên thuốc (Cài đặt) | `overflow-x-auto` + `touch-pan-x` + `overscroll-x-contain`; nút `shrink-0 whitespace-nowrap` nên không xuống dòng mà kéo ngang. Phương án xuống dòng (nhánh `fix-segmented-wrap`) đã bỏ |
+| `src/components/layout.rs` | `Frame`: điện thoại tràn hết bề ngang, không viền; từ `sm` bo tròn | |
+| `src/components/page.rs` | `PageHeader`: điện thoại chữ nhỏ, ẩn mô tả | `breadcrumb.rs` ẩn dưới `sm` |
+| `src/components/equipment_table.rs` | Dưới `md`: danh sách thẻ; từ `md`: bảng | Cột `model_code` có nhãn "Mã tài sản" (xem 7.2) |
+| `src/components/slow_hint.rs` | Sau `after_ms` (mặc định 2000) hiện `.slow-spinner` | CSS trong `style/tailwind.css`; điện thoại nâng lên trên thanh dưới (`3.5rem`) |
+| `style/tailwind.css` | `body:has(.bottom-nav)` thêm `padding-bottom` dưới 768 px; `.slow-spinner` | Số `3.5rem` phải khớp độ cao thanh dưới (`h-14` trong `BottomNav`) |
+
+Quy ước màn hình: Tailwind `sm` = 640 px, `md` = 768 px. "Điện thoại" trong mã là dưới 768 px. Ba chỗ cùng dùng mốc 768 px phải đổi cùng nhau: `md:` ở `BottomNav`/`MainMenu`/`SubMenu`, và hai `@media` trong `style/tailwind.css`.
+
+Điểm cần biết:
+- Guard chặn trang của app tắt bằng 303 về `/apps?app=<khóa>&why=<lý do>` (thêm `&feature=<khóa>` khi bị chặn ở mức tính năng). Trước đây đích là `/`.
+- `current_month` không còn được thanh trên dùng.
+- Thêm một trang cần đổi năm: đặt `<YearSelect />` vào `PageHeader` của trang đó.
+
+### 7.2 Nhãn "Mã tài sản"
+
+Giá trị cột `model_code` (hiển thị ở bảng, thẻ điện thoại, form, trang chi tiết) là **mã tài sản do kế toán quyết định** (theo xác nhận của người dùng). Giao diện gắn nhãn "Mã tài sản". Tên cột database `model_code` và tiêu đề "MÃ THIẾT BỊ" trong file CSV xuất/nhập **không đổi**, để nhập lại file đã xuất vẫn ánh xạ đúng. Với đồng bộ Google Sheet: cột `MODEL` (cột G) vào `model_code`, cột `MÃ THIẾT BỊ` (cột D) vào `device_code`; nhập CSV kế hoạch năm thì cột `MÃ THIẾT BỊ` vào `model_code`. Hai nguồn này khác nhau, nên cùng một cột `model_code` có thể mang ý nghĩa khác tùy nguồn [Chưa xác minh: dữ liệu thật của người dùng]. `device_code` chưa hiển thị ở đâu.
 
 ---
 
@@ -244,7 +273,7 @@ Một chiều **sheet → ứng dụng**. Không bao giờ ghi ngược vào she
 
 **Cấu trúc mã**: `parse.rs` (thuần, không database, không mạng; dễ test), `db.rs` (đọc sheet, so với database, ghi), `mod.rs`.
 
-**Sự cố nhãn đã biết, chưa sửa**: trang chi tiết thiết bị gắn nhãn `model_code` là "Mã thiết bị". Sau đồng bộ nó hiện "—", còn `device_code` chưa hiện ở đâu. Cần quyết định nhãn đúng rồi sửa giao diện.
+**Nhãn mã**: người dùng xác nhận giá trị đang hiển thị (`model_code`) là mã tài sản do kế toán quyết định, nên giao diện (bảng, thẻ điện thoại, form, trang chi tiết) gắn nhãn "Mã tài sản". Tên cột trong database (`model_code`) và tiêu đề file xuất/nhập CSV ("MÃ THIẾT BỊ") giữ nguyên để không phá nhập/xuất. `device_code` (cột D của sheet) vẫn chưa hiển thị ở đâu; chưa rõ ý nghĩa nghiệp vụ của nó.
 
 ---
 
@@ -278,10 +307,13 @@ Cập nhật theo lần chạy gần nhất; xem lịch sử commit để biết
 
 **Đã chạy và đạt** (môi trường thử của người viết, PostgreSQL 16, không phải Neon):
 - Test thuần và test tích hợp (mục 10), gồm một máy chủ axum thật + `reqwest` kiểm tra: tắt app, đổi vai trò app, tắt/bật tính năng, đổi vai trò tính năng, vai trò thấp hơn `min_role` bị bỏ, tắt app thắng tính năng, nhật ký đúng số dòng, khởi động lại không ghi đè.
-- Biên dịch wasm/hydrate của giao diện hub.
+- Biên dịch wasm/hydrate của giao diện hub, thanh ứng dụng điện thoại, `YearSelect`.
+- Chụp ảnh bằng Chromium giả lập 320/360/390/430 px và 1280 px trên server thật (dữ liệu thử): không tràn ngang, thanh dưới nằm đáy và ẩn trên máy tính, không còn chữ "Kỳ", thanh tab Cài đặt đổi được `scrollLeft`.
 
 **Chưa kiểm chứng:**
-- Chưa mở giao diện trong trình duyệt thật (bố cục tab Ứng dụng, thông báo trên hub, menu ẩn/hiện).
+- Chưa bấm thử trong trình duyệt có wasm: danh sách chọn ứng dụng ở thanh dưới (mở/đóng, đóng khi chuyển trang), vuốt cảm ứng thật trên điện thoại. Bản thử không hydrate nên chỉ xem được phần render ở server.
+- Chưa xem bố cục với dữ liệu thật (ảnh chụp dùng dữ liệu thử, các thẻ đang trống).
+- Chưa mở giao diện trong trình duyệt thật cho bố cục tab Ứng dụng, thông báo trên hub.
 - Chưa đọc Google Sheet thật (test dùng dữ liệu mẫu).
 - Chưa chạy migration 0010, 0011, 0012 trên Neon thật.
 - Chưa chạy nhiều bản server song song (cache 10 giây).
@@ -293,5 +325,5 @@ Cập nhật theo lần chạy gần nhất; xem lịch sử commit để biết
 
 - Thêm `.gitattributes` (`migrations/*.sql text eol=lf`) để tránh lỗi checksum migration.
 - Ẩn nút của tính năng đã tắt trên giao diện (hiện chỉ chặn ở server).
-- Sửa nhãn "Mã thiết bị" / hiển thị `device_code` ở trang chi tiết thiết bị.
+- Quyết định có hiển thị `device_code` (cột D của sheet) hay không; nếu có thì đặt nhãn đúng.
 - Nhánh `fix-segmented-wrap` (sửa thanh tab Cài đặt không cuộn được trên điện thoại) chưa merge, chưa có PR.

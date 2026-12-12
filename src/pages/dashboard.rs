@@ -7,6 +7,7 @@ use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
 use crate::components::format::fmt_int;
 use crate::components::icons::{Icon, IconKind};
 use crate::components::page::PageHeader;
+use crate::components::year_select::YearSelect;
 use crate::state::AppState;
 
 #[component]
@@ -50,6 +51,7 @@ pub fn DashboardPage() -> impl IntoView {
             title="Tổng quan"
             description="Tình trạng bảo trì thiết bị theo năm và tháng được chọn"
         >
+            <YearSelect />
             // Ô chọn tháng phụ thuộc Resource (tháng do server trả về): bọc cả <select> trong Suspense
             <Suspense fallback=|| view! {
                 <select

@@ -399,7 +399,7 @@ fn blocked(path: &str, key: &str, feature: Option<&FeatureDef>, why: Access) -> 
         };
         return (StatusCode::FORBIDDEN, message).into_response();
     }
-    let mut to = format!("/?app={key}&why={reason}");
+    let mut to = format!("/apps?app={key}&why={reason}");
     if let Some(f) = feature {
         to.push_str("&feature=");
         to.push_str(f.key);

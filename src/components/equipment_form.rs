@@ -146,7 +146,7 @@ pub fn EquipmentFormModal(
                 </label>
 
                 <TextField label="Vị trí (không bắt buộc)" value=location />
-                <TextField label="Mã thiết bị / model (không bắt buộc)" value=model_code />
+                <TextField label="Mã tài sản (không bắt buộc)" value=model_code />
 
                 <label class="block">
                     <span class="mb-1.5 block text-xs font-medium text-slate-300">"Tần suất bảo trì"</span>

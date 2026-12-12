@@ -1,3 +1,5 @@
+use super::icons::IconKind;
+
 /// A main menu entry (top row under the header).
 pub struct Section {
     pub label: &'static str,
@@ -5,16 +7,18 @@ pub struct Section {
     pub admin_only: bool,
     /// App sở hữu mục này (ẩn khi app tắt hoặc người dùng không có quyền). `None` = phần lõi.
     pub app: Option<&'static str>,
+    /// Biểu tượng trên thanh menu dưới cùng (điện thoại).
+    pub icon: IconKind,
 }
 
 /// Main menu. Edit labels here; do not change `href`.
 pub const SECTIONS: [Section; 5] = [
-    Section { label: "TRANG CHỦ", href: "/", admin_only: false, app: None },
-    Section { label: "BẢO TRÌ", href: "/dashboard", admin_only: false, app: Some("maintenance") },
-    Section { label: "LỊCH", href: "/events", admin_only: false, app: Some("events") },
-    Section { label: "BANQUET", href: "/events/banquet", admin_only: false, app: Some("banquet") },
+    Section { label: "TRANG CHỦ", href: "/", admin_only: false, app: None, icon: IconKind::Home },
+    Section { label: "BẢO TRÌ", href: "/dashboard", admin_only: false, app: Some("maintenance"), icon: IconKind::Equipment },
+    Section { label: "LỊCH", href: "/events", admin_only: false, app: Some("events"), icon: IconKind::CalendarMonth },
+    Section { label: "BANQUET", href: "/events/banquet", admin_only: false, app: Some("banquet"), icon: IconKind::Banquet },
     // Gồm cả Cài đặt (phần lõi, luôn có) nên không gắn với app nào; mục "Quét mail" bên trong tự lọc theo app.
-    Section { label: "QUẢN TRỊ", href: "/events/admin", admin_only: true, app: None },
+    Section { label: "QUẢN TRỊ", href: "/events/admin", admin_only: true, app: None, icon: IconKind::Settings },
 ];
 
 pub struct SubItem {
