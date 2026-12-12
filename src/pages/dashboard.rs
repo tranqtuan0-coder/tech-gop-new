@@ -241,7 +241,7 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
         </div>
 
         <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <ChartCard title="Sắp đến hạn" subtitle="Thiết bị đã quá hạn hoặc đến hạn trong 30 ngày tới">
+            <ChartCard title="Sắp đến hạn" subtitle="Thiết bị đến hạn trong 30 ngày tới">
                 {upcoming}
             </ChartCard>
             <ChartCard title="Hoạt động gần đây" subtitle="Nhập dữ liệu và thay đổi dữ liệu mới nhất">

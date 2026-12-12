@@ -145,7 +145,7 @@ fn OverviewBlocks(data: Resource<Result<Option<DashboardData>, ServerFnError>>) 
                                         <BarChart counts=counts labels=labels sub_labels=ranges selected=current empty_message=empty />
                                     </ChartCard>
                                 </div>
-                                <ChartCard title="Sắp đến hạn" subtitle="Quá hạn hoặc đến hạn trong 30 ngày tới">
+                                <ChartCard title="Sắp đến hạn" subtitle="Đến hạn trong 30 ngày tới">
                                     {upcoming_list(upcoming)}
                                 </ChartCard>
                             </div>

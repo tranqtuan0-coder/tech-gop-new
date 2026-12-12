@@ -137,13 +137,14 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
         _ => (PlanStats::default(), Vec::new()),
     };
 
-    // Sắp đến hạn: kỳ đầu tiên sau lần bảo trì gần nhất (gần nhất + tần suất) đã quá hạn hoặc trong 30 ngày tới
+    // Sắp đến hạn: kỳ đầu tiên sau lần bảo trì gần nhất (gần nhất + tần suất) rơi vào từ hôm nay đến 30 ngày tới.
+    // Thiết bị đã QUÁ hạn không nằm ở đây (đã tính vào thẻ "Công việc trễ hạn" và lọc "Trễ hạn" ở Kế hoạch năm).
     let horizon = today + Duration::days(30);
     let mut due: Vec<(NaiveDate, &plan::Computed)> = year_items
         .iter()
         .filter_map(|c| {
             let next = plan::next_due(c.device.last?, c.device.frequency_months)?;
-            (next <= horizon).then_some((next, c))
+            (next >= today && next <= horizon).then_some((next, c))
         })
         .collect();
     due.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.device.code.cmp(&b.1.device.code)));
@@ -154,11 +155,7 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
             code: c.device.code.clone(),
             name: c.device.name.clone(),
             group_name: c.device.group_name.clone(),
-            week_label: if next < today {
-                format!("Quá hạn từ {}", plan::fmt_full(next))
-            } else {
-                format!("Đến hạn {}", plan::fmt_full(next))
-            },
+            week_label: format!("Đến hạn {}", plan::fmt_full(next)),
         })
         .collect();
 
