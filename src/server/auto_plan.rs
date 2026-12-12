@@ -153,8 +153,19 @@ pub fn month_ranges(year: i32) -> Vec<(NaiveDate, NaiveDate)> {
         .collect()
 }
 
-pub fn week_ranges(weeks: &[WeekInfo]) -> Vec<(NaiveDate, NaiveDate)> {
-    weeks.iter().map(|w| (w.start, w.end)).collect()
+/// Khoảng ngày của từng tuần, CẮT theo ranh giới tháng đang xem: tuần vắt qua hai tháng chỉ tính phần ngày
+/// thuộc tháng này, nên một ngày luôn hiện đúng tháng của nó (02/01/2027 chỉ nằm ở tháng 1, không nhảy sang tháng 12).
+pub fn week_ranges(weeks: &[WeekInfo], year: i32, month: u32) -> Vec<(NaiveDate, NaiveDate)> {
+    let first = NaiveDate::from_ymd_opt(year, month, 1);
+    let last = if month == 12 { NaiveDate::from_ymd_opt(year + 1, 1, 1) } else { NaiveDate::from_ymd_opt(year, month + 1, 1) }
+        .and_then(|d| d.pred_opt());
+    weeks
+        .iter()
+        .map(|w| match (first, last) {
+            (Some(f), Some(l)) => (w.start.max(f), w.end.min(l)),
+            _ => (w.start, w.end),
+        })
+        .collect()
 }
 
 /// Thiết bị có khớp bộ lọc trạng thái không.
@@ -214,6 +225,9 @@ pub fn devices_per_cell(items: &[Computed], cell_count: usize) -> Vec<i64> {
 // Nạp dữ liệu
 // ---------------------------------------------------------------------------
 
+// Các truy vấn dưới đây chỉ lấy lịch sử có ngày <= hôm nay (giờ Việt Nam). Dòng có ngày SAU hôm nay (nhập trước,
+// gõ nhầm năm...) chưa phải là "đã bảo trì": không hiện là đã làm và không làm lệch kỳ kế tiếp.
+
 /// Thiết bị đang quản lý CÓ tần suất bảo trì (và khớp tìm kiếm/nhóm), kèm ngày bảo trì gần nhất
 /// và các ngày bảo trì trong [from, to].
 pub async fn load_devices(
@@ -226,23 +240,25 @@ pub async fn load_devices(
     let mut qb = QueryBuilder::<Postgres>::new(
         "SELECT e.id::text, e.code, e.name, g.name, e.frequency_label, e.frequency_months, \
                 (SELECT max(l.performed_on) FROM maintenance_log_entries l \
-                  WHERE upper(l.equipment_code) = upper(e.code)) \
+                  WHERE upper(l.equipment_code) = upper(e.code) AND l.performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) \
          FROM equipment e JOIN equipment_groups g ON g.id = e.group_id \
          WHERE e.deleted_at IS NULL AND e.frequency_months > 0",
     );
     crate::api::monthly::push_search_group(&mut qb, search, group);
     qb.push(" ORDER BY e.code");
     type Row = (String, String, String, String, String, i32, Option<NaiveDate>);
-    let rows: Vec<Row> = qb.build_query_as::<Row>().fetch_all(pool).await?;
-
-    let dated: Vec<(String, NaiveDate)> = sqlx::query_as(
-        "SELECT upper(equipment_code), performed_on FROM maintenance_log_entries \
-         WHERE performed_on BETWEEN $1 AND $2 GROUP BY 1, 2 ORDER BY 1, 2",
-    )
-    .bind(from)
-    .bind(to)
-    .fetch_all(pool)
-    .await?;
+    // Hai truy vấn độc lập: chạy ĐỒNG THỜI (hai kết nối của pool) để chỉ mất một vòng đi-về tới database thay vì hai.
+    let (rows, dated): (Vec<Row>, Vec<(String, NaiveDate)>) = tokio::try_join!(
+        qb.build_query_as::<Row>().fetch_all(pool),
+        sqlx::query_as(
+            "SELECT upper(equipment_code), performed_on FROM maintenance_log_entries \
+             WHERE performed_on BETWEEN $1 AND $2 AND performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date \
+             GROUP BY 1, 2 ORDER BY 1, 2",
+        )
+        .bind(from)
+        .bind(to)
+        .fetch_all(pool)
+    )?;
     let mut by_code: HashMap<String, Vec<NaiveDate>> = HashMap::new();
     for (code, d) in dated {
         by_code.entry(code).or_default().push(d);
@@ -263,7 +279,7 @@ pub async fn load_one(pool: &PgPool, code: &str, from: NaiveDate, to: NaiveDate)
     let row: Option<Row> = sqlx::query_as(
         "SELECT e.id::text, e.code, e.name, g.name, e.frequency_label, e.frequency_months, \
                 (SELECT max(l.performed_on) FROM maintenance_log_entries l \
-                  WHERE upper(l.equipment_code) = upper(e.code)) \
+                  WHERE upper(l.equipment_code) = upper(e.code) AND l.performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date) \
          FROM equipment e JOIN equipment_groups g ON g.id = e.group_id \
          WHERE e.deleted_at IS NULL AND e.frequency_months > 0 AND upper(e.code) = upper($1)",
     )
@@ -275,7 +291,8 @@ pub async fn load_one(pool: &PgPool, code: &str, from: NaiveDate, to: NaiveDate)
     };
     let dates: Vec<NaiveDate> = sqlx::query_scalar(
         "SELECT DISTINCT performed_on FROM maintenance_log_entries \
-         WHERE upper(equipment_code) = upper($1) AND performed_on BETWEEN $2 AND $3 ORDER BY 1",
+         WHERE upper(equipment_code) = upper($1) AND performed_on BETWEEN $2 AND $3 \
+           AND performed_on <= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date ORDER BY 1",
     )
     .bind(&code)
     .bind(from)
@@ -285,11 +302,15 @@ pub async fn load_one(pool: &PgPool, code: &str, from: NaiveDate, to: NaiveDate)
     Ok(Some(Device { id, code, name, group_name, frequency_label, frequency_months, last, dates }))
 }
 
-/// Hôm nay theo giờ Việt Nam (do database tính).
-pub async fn today(pool: &PgPool) -> Result<NaiveDate, sqlx::Error> {
-    sqlx::query_scalar("SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date")
-        .fetch_one(pool)
-        .await
+/// Hôm nay theo giờ Việt Nam (UTC+7, không có giờ mùa hè). Tính ngay trên server ứng dụng, KHÔNG hỏi database:
+/// trước đây mỗi lần là một vòng đi-về tới database ở xa chỉ để biết ngày.
+pub async fn today(_pool: &PgPool) -> Result<NaiveDate, sqlx::Error> {
+    Ok(today_vn())
+}
+
+pub fn today_vn() -> NaiveDate {
+    let vn = chrono::FixedOffset::east_opt(7 * 3600).expect("UTC+7 hợp lệ");
+    chrono::Utc::now().with_timezone(&vn).date_naive()
 }
 
 /// Ngày đầu và cuối của năm.
@@ -417,12 +438,27 @@ mod tests {
     #[test]
     fn week_cells_follow_iso_weeks() {
         // Tháng 12/2026 có các tuần 49..53; kỳ đến hạn 14/12/2026 (thứ Hai) phải rơi đúng một tuần
-        let weeks = crate::server::weeks::weeks_of_month(2026, 12);
-        let ranges = week_ranges(&weeks);
+        let weeks = crate::server::weeks::weeks_in_month(2026, 12);
+        let ranges = week_ranges(&weeks, 2026, 12);
         let device = dev(1, Some(d(2026, 11, 14)), &[]);
         let cells = compute_cells(&device, &ranges, d(2026, 12, 12));
         let idx = weeks.iter().position(|w| w.start <= d(2026, 12, 14) && d(2026, 12, 14) <= w.end).unwrap();
         assert!(matches!(&cells[idx], PlanCell::Due { overdue: false, .. }));
+        assert_eq!(cells.iter().filter(|c| !c.is_empty()).count(), 1);
+    }
+
+    #[test]
+    fn week_cells_are_clipped_to_the_month() {
+        // Kỳ đến hạn 02/01/2027 (tuần 53/2026): chỉ hiện ở tháng 1/2027, KHÔNG hiện ở tháng 12/2026
+        let device = dev(6, Some(d(2026, 7, 2)), &[]);
+        let dec = crate::server::weeks::weeks_in_month(2026, 12);
+        let cells = compute_cells(&device, &week_ranges(&dec, 2026, 12), d(2026, 12, 12));
+        assert!(cells.iter().all(|c| c.is_empty()));
+        let jan = crate::server::weeks::weeks_in_month(2027, 1);
+        let ranges = week_ranges(&jan, 2027, 1);
+        assert_eq!(ranges[0], (d(2027, 1, 1), d(2027, 1, 3)));
+        let cells = compute_cells(&device, &ranges, d(2026, 12, 12));
+        assert!(matches!(&cells[0], PlanCell::Due { overdue: false, .. }));
         assert_eq!(cells.iter().filter(|c| !c.is_empty()).count(), 1);
     }
 

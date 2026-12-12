@@ -15,7 +15,7 @@ use crate::state::AppState;
 const STATUS_OPTIONS: &[(&str, &str)] = &[
     ("pending", "Có kỳ chưa làm"),
     ("overdue", "Đã quá hạn"),
-    ("no_history", "Chưa có lịch sử bảo trì"),
+    ("no_history", "Chưa bảo trì"),
 ];
 
 /// Kế hoạch bảo trì năm: chỉ xem, tự tính từ tần suất và Lịch sử bảo trì (xem `server/auto_plan.rs`).
@@ -39,7 +39,6 @@ pub fn AnnualPage() -> impl IntoView {
         year
     });
 
-    let draft = RwSignal::new(String::new());
     let groups = Signal::derive(move || {
         options.get().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default()
     });
@@ -54,33 +53,17 @@ pub fn AnnualPage() -> impl IntoView {
         </PageHeader>
 
         <PlanFilters
-            draft=draft
-            on_search=Callback::new(move |text: String| {
-                filter.update(|f| {
-                    f.search = text;
-                    f.page = 1;
-                })
-            })
             groups=groups
             group=Signal::derive(move || filter.with(|f| f.group.clone()))
-            on_group=Callback::new(move |v: String| {
-                filter.update(|f| {
-                    f.group = v;
-                    f.page = 1;
-                })
-            })
+            status=Signal::derive(move || filter.with(|f| f.status.clone()))
             status_all_label="Tất cả thiết bị có tần suất"
             status_options=STATUS_OPTIONS
-            status=Signal::derive(move || filter.with(|f| f.status.clone()))
-            on_status=Callback::new(move |v: String| {
+            on_apply=Callback::new(move |(group, status): (String, String)| {
                 filter.update(|f| {
-                    f.status = v;
+                    f.group = group;
+                    f.status = status;
                     f.page = 1;
                 })
-            })
-            on_clear=Callback::new(move |_| {
-                draft.set(String::new());
-                filter.set(AnnualFilter::default());
             })
         />
 

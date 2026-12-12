@@ -26,7 +26,7 @@ fn PlanRow(item: AnnualItem) -> impl IntoView {
                 <span class="block truncate text-slate-100" title=name_title>{name}</span>
                 {no_history.then(|| view! {
                     <p class="mt-0.5 text-[11px] italic text-slate-500">
-                        "Chưa có lịch sử bảo trì nên chưa tính được kỳ"
+                        "Chưa bảo trì"
                     </p>
                 })}
             </td>

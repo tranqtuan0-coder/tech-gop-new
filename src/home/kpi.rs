@@ -31,7 +31,9 @@ pub struct KpiView {
 
 pub fn kpi_view(kind: KpiKind, d: &DashboardData) -> KpiView {
     let (y, m) = (d.year, d.month);
-    let e = &d.executions;
+    // Ba thẻ cuối tính từ kế hoạch tự tính của cả năm: lượt = ô thiết bị × tháng
+    let e = &d.year_plan;
+    let total = e.total();
     match kind {
         KpiKind::Equipment => KpiView {
             label: "THIẾT BỊ ĐANG QUẢN LÝ".into(),
@@ -68,7 +70,7 @@ pub fn kpi_view(kind: KpiKind, d: &DashboardData) -> KpiView {
         }
         KpiKind::Overdue => {
             let label = "CÔNG VIỆC QUÁ HẠN".to_string();
-            if e.total == 0 {
+            if total == 0 {
                 return KpiView {
                     label,
                     value: None,
@@ -82,13 +84,13 @@ pub fn kpi_view(kind: KpiKind, d: &DashboardData) -> KpiView {
                 label,
                 value: Some(fmt_int(e.overdue)),
                 empty: String::new(),
-                badge: Some((format!("CHƯA XONG: {}", fmt_int(e.open)), tone)),
-                figure: Figure::Bar(ratio(e.overdue, e.total), Tone::Warn),
+                badge: Some((format!("CHƯA XONG: {}", fmt_int(e.pending)), tone)),
+                figure: Figure::Bar(ratio(e.overdue, total), Tone::Warn),
             }
         }
         KpiKind::CompletionRate => {
             let label = format!("TỈ LỆ HOÀN THÀNH NĂM {y}");
-            if e.total == 0 {
+            if total == 0 {
                 return KpiView {
                     label,
                     value: None,
@@ -99,10 +101,10 @@ pub fn kpi_view(kind: KpiKind, d: &DashboardData) -> KpiView {
             }
             KpiView {
                 label,
-                value: Some(fmt_percent(e.completed, e.total)),
+                value: Some(fmt_percent(e.done, total)),
                 empty: String::new(),
-                badge: Some((format!("{} / {} VIỆC", fmt_int(e.completed), fmt_int(e.total)), Tone::Good)),
-                figure: Figure::Ring(ratio(e.completed, e.total)),
+                badge: Some((format!("{} / {} VIỆC", fmt_int(e.done), fmt_int(total)), Tone::Good)),
+                figure: Figure::Ring(ratio(e.done, total)),
             }
         }
     }
@@ -163,10 +165,10 @@ fn KpiCard(kind: KpiKind, view: KpiView) -> impl IntoView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::dashboard::{ExecutionStats, GroupCount};
+    use crate::api::dashboard::GroupCount;
     use crate::api::plan::PlanStats;
 
-    fn sample(has_plan: bool, total: i64) -> DashboardData {
+    fn sample(has_plan: bool) -> DashboardData {
         DashboardData {
             year: 2027,
             month: 3,
@@ -182,8 +184,7 @@ mod tests {
             } else {
                 PlanStats::default()
             },
-            executions: ExecutionStats { total, completed: if total > 0 { 5 } else { 0 }, open: if total > 0 { 3 } else { 0 }, overdue: if total > 0 { 2 } else { 0 } },
-            stale_schedules: 0,
+            week_plan: vec![],
             monthly_plan: vec![1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             upcoming: vec![],
             recent: vec![],
@@ -192,7 +193,7 @@ mod tests {
 
     #[test]
     fn full_data() {
-        let d = sample(true, 8);
+        let d = sample(true);
         let k1 = kpi_view(KpiKind::Equipment, &d);
         assert_eq!(k1.value.as_deref(), Some("1.324"));
         assert_eq!(k1.badge, Some(("2 NHÓM".into(), Tone::Good)));
@@ -203,16 +204,16 @@ mod tests {
         assert_eq!(k2.badge, Some(("ĐÃ LÀM: 6 / 8".into(), Tone::Warn)));
         let k3 = kpi_view(KpiKind::Overdue, &d);
         assert_eq!(k3.value.as_deref(), Some("2"));
-        assert_eq!(k3.badge, Some(("CHƯA XONG: 3".into(), Tone::Warn)));
+        assert_eq!(k3.badge, Some(("CHƯA XONG: 8".into(), Tone::Warn)));
         let k4 = kpi_view(KpiKind::CompletionRate, &d);
-        assert_eq!(k4.value.as_deref(), Some("62,5%"));
-        assert_eq!(k4.badge, Some(("5 / 8 VIỆC".into(), Tone::Good)));
-        assert_eq!(k4.figure, Figure::Ring(0.625));
+        assert_eq!(k4.value.as_deref(), Some("60,0%"));
+        assert_eq!(k4.badge, Some(("12 / 20 VIỆC".into(), Tone::Good)));
+        assert_eq!(k4.figure, Figure::Ring(0.6));
     }
 
     #[test]
     fn empty_data() {
-        let d = sample(false, 0);
+        let d = sample(false);
         assert!(kpi_view(KpiKind::Equipment, &d).value.is_some());
         for k in [KpiKind::MonthDue, KpiKind::Overdue, KpiKind::CompletionRate] {
             let v = kpi_view(k, &d);

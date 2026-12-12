@@ -4,6 +4,12 @@ use sqlx::PgPool;
 use super::password::random_bytes;
 use super::users::{user_from_row, AuthUser};
 
+/// Người dùng đã được xác thực cho YÊU CẦU HIỆN TẠI (do middleware `require_login` hoặc `apps::guard` đặt vào
+/// `request.extensions`). Server function và trang dùng lại, nhờ vậy một yêu cầu chỉ tra phiên đăng nhập MỘT lần thay vì
+/// 4–7 lần (mỗi lần là một vòng đi-về tới database ở xa). Giá trị chỉ tồn tại trong yêu cầu, không lưu lại giữa các yêu cầu.
+#[derive(Clone, Debug)]
+pub struct RequestUser(pub AuthUser);
+
 /// Số ngày một phiên đăng nhập có hiệu lực.
 pub const SESSION_DAYS: i32 = 7;
 

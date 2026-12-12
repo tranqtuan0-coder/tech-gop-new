@@ -126,4 +126,16 @@ async fn auto_plan_against_postgres() {
     assert_eq!(one.dates, vec![d(2026, 10, 14), d(2026, 11, 14)]);
     assert!(plan::load_one(&pool, "A0002", from, to).await.unwrap().is_none(), "không có tần suất");
     assert!(plan::load_one(&pool, "A0005", from, to).await.unwrap().is_none(), "đã ẩn");
+
+    // Dòng lịch sử có ngày SAU hôm nay (nhập trước / gõ nhầm năm) không được tính là đã bảo trì
+    let real_today = plan::today(&pool).await.unwrap();
+    let future = real_today + chrono::Duration::days(40);
+    add_log(&pool, "A0004", future, 1).await;
+    let (ff, ft) = (real_today, future + chrono::Duration::days(1));
+    let dev = plan::load_devices(&pool, "", "Nước", ff, ft).await.unwrap();
+    assert_eq!(dev.len(), 1);
+    assert!(dev[0].last.is_none(), "ngày tương lai không làm thành 'bảo trì gần nhất'");
+    assert!(dev[0].dates.is_empty(), "ngày tương lai không hiện là đã làm");
+    let one = plan::load_one(&pool, "A0004", ff, ft).await.unwrap().unwrap();
+    assert!(one.last.is_none() && one.dates.is_empty());
 }

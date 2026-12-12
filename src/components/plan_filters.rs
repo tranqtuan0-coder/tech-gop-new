@@ -1,27 +1,29 @@
-//! Ô tìm kiếm + bộ lọc nhóm/trạng thái dùng chung cho Kế hoạch năm và Lịch tháng.
+//! Bộ lọc nhóm/trạng thái dùng chung cho Kế hoạch năm và Lịch tháng.
+//! Chọn xong bấm "Xem kết quả" mới áp dụng (không có ô tìm kiếm).
 
 use leptos::prelude::*;
 
 use super::form::FilterSelect;
-use super::icons::{Icon, IconKind};
 
 /// `status_options`: (mã lọc gửi lên server, nhãn hiện cho người dùng).
+/// `on_apply` nhận (nhóm, mã trạng thái); rỗng = tất cả.
 #[component]
 pub fn PlanFilters(
-    draft: RwSignal<String>,
-    on_search: Callback<String>,
     groups: Signal<Vec<String>>,
+    /// Giá trị đang áp dụng (để chọn lại khi bộ lọc bị đặt lại từ nơi khác).
     group: Signal<String>,
-    on_group: Callback<String>,
+    status: Signal<String>,
     status_all_label: &'static str,
     status_options: &'static [(&'static str, &'static str)],
-    status: Signal<String>,
-    on_status: Callback<String>,
-    on_clear: Callback<()>,
+    on_apply: Callback<(String, String)>,
 ) -> impl IntoView {
+    // Giá trị đang chọn nhưng CHƯA áp dụng
+    let group_draft = RwSignal::new(group.get_untracked());
+    let status_draft = RwSignal::new(status.get_untracked());
+
     let labels = Signal::derive(move || status_options.iter().map(|(_, l)| l.to_string()).collect::<Vec<_>>());
     let value = Signal::derive(move || {
-        let code = status.get();
+        let code = status_draft.get();
         status_options
             .iter()
             .find(|(c, _)| *c == code)
@@ -34,59 +36,27 @@ pub fn PlanFilters(
             .find(|(_, l)| *l == label)
             .map(|(c, _)| c.to_string())
             .unwrap_or_default();
-        on_status.run(code);
+        status_draft.set(code);
     });
 
     view! {
-        <div class="space-y-3 rounded-2xl border border-white/10 bg-slate-900/60 p-4">
-            <form
-                class="flex gap-2"
-                on:submit=move |ev: leptos::ev::SubmitEvent| {
-                    ev.prevent_default();
-                    on_search.run(draft.get());
-                }
-            >
-                <div class="relative flex-1">
-                    <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
-                        <Icon kind=IconKind::Search class="size-4" />
-                    </span>
-                    <input
-                        type="search"
-                        placeholder="Tìm theo ID, tên hoặc vị trí..."
-                        class="h-11 w-full rounded-xl border border-white/10 bg-slate-900/70 pl-10 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
-                        prop:value=move || draft.get()
-                        on:input=move |ev| draft.set(event_target_value(&ev))
-                    />
-                </div>
-                <button
-                    type="submit"
-                    class="h-11 rounded-xl bg-cyan-400 px-5 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
-                >
-                    "Tìm"
-                </button>
-            </form>
+        <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <FilterSelect
                     label="Nhóm thiết bị"
                     all_label="Tất cả nhóm"
-                    value=group
+                    value=Signal::from(group_draft)
                     options=groups
-                    on_change=on_group
+                    on_change=Callback::new(move |v: String| group_draft.set(v))
                 />
-                <FilterSelect
-                    label="Trạng thái"
-                    all_label=status_all_label
-                    value=value
-                    options=labels
-                    on_change=on_label
-                />
+                <FilterSelect label="Trạng thái" all_label=status_all_label value=value options=labels on_change=on_label />
                 <div class="flex items-end">
                     <button
                         type="button"
-                        class="h-10 w-full rounded-xl border border-white/10 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white"
-                        on:click=move |_| on_clear.run(())
+                        class="h-10 w-full rounded-xl bg-cyan-400 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+                        on:click=move |_| on_apply.run((group_draft.get_untracked(), status_draft.get_untracked()))
                     >
-                        "Xóa bộ lọc"
+                        "Xem kết quả"
                     </button>
                 </div>
             </div>

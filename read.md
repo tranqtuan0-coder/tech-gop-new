@@ -94,11 +94,11 @@ Nguồn duy nhất: `src/apps.rs` (`FEATURES`, `FEATURE_FNS`, `FEATURE_ROUTES`).
 | `maintenance.equipment_edit` | Thêm, sửa, ẩn thiết bị | Biên tập viên trở lên | — | `create_equipment`, `update_equipment`, `hide_equipment` |
 | `maintenance.annual_view` | Xem kế hoạch năm | Chỉ xem trở lên | `/maintenance/annual` | `list_annual_plan` |
 | `maintenance.monthly_view` | Xem lịch tháng | Chỉ xem trở lên | `/maintenance/monthly` | `list_monthly_grid`, `month_calendar` |
-| `maintenance.history_view` | Xem lịch sử thực hiện | Chỉ xem trở lên | `/maintenance/history` | `list_executions` |
-| `maintenance.history_edit` | Ghi nhận thực hiện | Biên tập viên trở lên | — | `list_assignees`, `save_execution`, `bulk_update_execution` |
+| `maintenance.history_view` | Xem lịch sử bảo trì | Chỉ xem trở lên | `/maintenance/history` | `list_history` |
+| `maintenance.history_edit` | Thêm, xóa lịch sử bảo trì | Biên tập viên trở lên | — | `history_device_options`, `add_history_entry`, `delete_history_entry` |
 | `maintenance.repairs` | Sửa chữa | Chỉ xem trở lên | `/maintenance/repairs` | `list_repairs` |
 | `maintenance.export` | Tải file CSV/Excel | Chỉ xem trở lên | `/export/*` | — |
-| `maintenance.import` | Nhập dữ liệu CSV | Chỉ quản trị viên | — | `preview_import`, `commit_import`, `list_imports` |
+| `maintenance.import` | Nhập dữ liệu CSV (lịch sử bảo trì, dự phòng) | Chỉ quản trị viên | — | `preview_import`, `commit_import`, `list_imports` |
 | `maintenance.sheet_sync` | Đồng bộ Google Sheet | Chỉ quản trị viên | — | `preview_sheet_sync`, `commit_sheet_sync` |
 
 #### Lịch sự kiện (`events`)
@@ -265,7 +265,7 @@ Một chiều **sheet → ứng dụng**. Không bao giờ ghi ngược vào she
 
 **Quy tắc từng loại**
 - **Thiết bị**: khóa là ID (`equipment.code`). Có dòng mới / dòng đổi (liệt kê từng trường đổi) / không đổi / có trong database mà không còn trong sheet. Cột D "MÃ THIẾT BỊ" lưu ở `equipment.device_code`, tách khỏi `code` (cột A) và `model_code` (MODEL). Tần suất được chuẩn hóa về nhãn chuẩn; nhãn "Chưa đặt" / "Không áp dụng" được chấp nhận.
-- **Lịch sử bảo trì**: chỉ để **xem** ở trang chi tiết thiết bị, **không** tự đánh dấu "đã làm" vào lịch tuần. Chống nhập lặp bằng `fingerprint` = SHA-256 của (ngày, ID, hình thức, nội dung) + số lần xuất hiện (`#1`, `#2`…), nên đồng bộ lại nhiều lần không nhân đôi dòng; hai dòng giống hệt trong sheet vẫn là hai dòng. ID chưa có trong danh sách thiết bị vẫn nhập được (không dùng khóa ngoại) và tự khớp khi thiết bị được thêm sau; các ID lạ được đếm một lần cho mỗi mã và liệt kê để bổ sung.
+- **Lịch sử bảo trì**: lưu vào `maintenance_log_entries`; kế hoạch năm/tháng và Tổng quan tự tính từ bảng này (mục 9b). (Câu cũ "không tự đánh dấu đã làm vào lịch tuần" đã hết hiệu lực: lịch tuần thủ công đã bỏ.) Chống nhập lặp bằng `fingerprint` = SHA-256 của (ngày, ID, hình thức, nội dung) + số lần xuất hiện (`#1`, `#2`…), nên đồng bộ lại nhiều lần không nhân đôi dòng; hai dòng giống hệt trong sheet vẫn là hai dòng. ID chưa có trong danh sách thiết bị vẫn nhập được (không dùng khóa ngoại) và tự khớp khi thiết bị được thêm sau; các ID lạ được đếm một lần cho mỗi mã và liệt kê để bổ sung.
 - **Sửa chữa**: bắt buộc có ngày ghi nhận. `equipment_code` có thể trống (khi đó `title` mô tả sự cố). Vân tay chỉ gồm cột ổn định (ngày ghi nhận, ID, tên, tình trạng/mã lỗi); các cột tiến độ (ngày bắt đầu/hoàn thành, nguyên nhân, phương án, tình trạng sau) **không** vào vân tay vì được điền dần, nên đồng bộ lại **cập nhật** dòng cũ thay vì tạo dòng mới.
 - Cột có dữ liệu nhưng chương trình chưa lưu (`unsaved_columns`) được báo ở bản xem trước.
 
@@ -283,12 +283,33 @@ Kế hoạch năm và Lịch tháng **không còn là dữ liệu nhập tay**. 
 
 - `load_devices(pool, search, group, from, to)`: thiết bị đang quản lý có tần suất, kèm ngày bảo trì gần nhất của TOÀN BỘ lịch sử và các ngày nằm trong kỳ xem. `load_one` cho trang chi tiết.
 - `due_dates(last, freq, from, to)`: `last + k × freq` (k ≥ 1), cộng thẳng từ `last` bằng `chrono::Months` nên không lệch ngày cuối tháng (31/01 + 2 tháng = 31/03).
-- `compute_cells(device, ranges, today)`: mỗi khoảng (tháng hoặc tuần ISO) thành `PlanCell::Done` (có ngày bảo trì trong khoảng, hiện ngày gần nhất, `tip` liệt kê hết), `PlanCell::Due { overdue }` (có kỳ đến hạn, chưa làm) hoặc `Empty`. Kỳ cũ hơn ngày gần nhất không được dựng lại.
+- `compute_cells(device, ranges, today)`: mỗi khoảng (tháng, hoặc tuần cắt theo ranh giới tháng) thành `PlanCell::Done` (có ngày bảo trì trong khoảng, hiện ngày gần nhất, `tip` liệt kê hết), `PlanCell::Due { overdue }` (có kỳ đến hạn, chưa làm) hoặc `Empty`. Kỳ cũ hơn ngày gần nhất không được dựng lại.
 - `stats`, `matches_status`, `devices_per_cell`: tổng hợp cho trang, Tổng quan và biểu đồ. Đơn vị "lượt" = ô (thiết bị × tháng hoặc tuần).
 - Kiểu dữ liệu dùng chung nằm ở `src/api/plan.rs` (`PlanCell`, `PlanStats`, mã trạng thái lọc).
 - Hàm server còn lại cho phần này: `list_annual_plan`, `list_monthly_grid`, `month_calendar`, `dashboard_data` (số thẻ, biểu đồ, Sắp đến hạn), `get_equipment_detail` (khung Kế hoạch bảo trì); file xuất `export/annual`, `export/monthly`.
 - Đã XÓA: `save_annual_plan`, `copy_annual_plan`, `preview_copy_plan`, `save_monthly_schedule`, `reconcile_month` và hai tính năng `maintenance.annual_edit`, `maintenance.monthly_edit`. `server/annual.rs`, `server/monthly.rs` bị xóa.
+- Chỉ tính các dòng lịch sử có ngày **<= hôm nay** (giờ Việt Nam) cho "đã bảo trì" và "ngày bảo trì gần nhất"; dòng ngày tương lai bị bỏ qua (nhưng vẫn liệt kê ở trang Lịch sử, màu vàng).
+- Tuần của Lịch tháng: `weeks_in_month(year, month)` (mọi tuần thứ Hai–Chủ nhật có ngày trong tháng) và `auto_plan::week_ranges(weeks, year, month)` cắt mỗi tuần theo ranh giới tháng, nên một ngày chỉ nằm ở tháng của nó. `weeks_of_month` (quy tắc ngày thứ Năm) không còn dùng cho kế hoạch.
 - Test: 12 test đơn vị trong `auto_plan.rs` (có đúng ví dụ 01/01 + 6 tháng = 01/07) và `tests/auto_plan_pg.rs` (PostgreSQL thật: khớp ID hoa/thường, trùng ngày, thiết bị ẩn, không tần suất, lọc nhóm/tìm kiếm).
+
+## 9c. Lịch sử bảo trì, nhập file dự phòng, thêm tay (migration 0014)
+
+- `maintenance_log_entries` có thêm `origin` (`sheet` mặc định, `file`, `manual`) và `created_by`. Nhật ký nhập `import_logs.kind` có thêm `HISTORY` (giữ `ANNUAL`/`WEEKLY` để xem nhật ký cũ).
+- `src/server/history.rs`: `list` (bộ lọc năm/tháng/nhóm/nguồn/tìm kiếm, phân trang, thống kê theo nguồn, "Kỳ kế tiếp" chỉ ở dòng gần nhất của thiết bị có tần suất), `add_entry`, `delete_entry` (chỉ `file`/`manual`), `import_file` (dùng `parse_maintenance` của đồng bộ sheet, nên cùng tên cột; xem trước = chạy thử rồi hoàn tác), `device_options`.
+- Cả ba nguồn dùng chung `fingerprint` (ngày, ID, hình thức, nội dung + `#n`): cùng một lần bảo trì từ nhiều nguồn chỉ lưu một lần; nhập lại cùng file không nhân đôi.
+- API: `src/api/history.rs` (`list_history`, `history_device_options`, `add_history_entry`, `delete_history_entry`), `src/api/import.rs` (`preview_import(file_name, text)`, `commit_import(file_name, text)`, `list_imports`, `TEMPLATE_CSV`). Xuất: bộ dữ liệu `history` (`/export/history`; tham số `status` mang nguồn dữ liệu).
+- Ba thẻ Tổng quan: Đã hoàn thành = `year_plan.done`, Đang thực hiện = `year_plan.in_progress()` (đến kỳ chưa quá hạn), Trễ hạn = `year_plan.overdue`. Biểu đồ Tổng quan là cột theo tuần của tháng đang chọn (`DashboardData.week_plan`).
+- Đã XÓA: `list_executions`, `list_assignees`, `save_execution`, `bulk_update_execution`, `src/server/execution.rs`, `src/api/execution.rs`, các component `execution_*`, nhập CSV Kế hoạch năm/Lịch tuần (`server/import/{annual,weekly,writer,service}.rs`) và `tests/import_real_files.rs`. Giữ lại `server/import/{csv_util,report,text}.rs` (dùng chung).
+- Test: `tests/history_pg.rs` (PostgreSQL thật: thêm tay, trùng, ngày tương lai, ID lạ, nhập file + nhập lại, dấu vân tay chung với sheet, danh sách/lọc, xóa, nhật ký).
+
+## 9d. Hiệu năng: giảm số vòng đi-về tới database
+
+Database (Neon) ở xa server nên MỖI truy vấn nối tiếp cộng thêm độ trễ mạng; truy vấn trên bảng ~1.500 thiết bị / 18.000 dòng lịch sử chỉ mất vài chục mili giây, còn lại là chờ mạng. Quy tắc khi viết thêm trang/hàm server:
+- **Tra phiên đăng nhập một lần mỗi yêu cầu.** `require_login` (và `apps::guard` cho đường `/api/`) đặt `session::RequestUser` vào `request.extensions`; `api::auth::request_user()` dùng lại, chỉ khi chưa có mới tra database theo cookie. `require_user`/`current_user` (cả của Event Visual) đều đi qua `request_user`. Giá trị chỉ sống trong một yêu cầu, không có bộ nhớ đệm giữa các yêu cầu, nên đăng xuất/khóa tài khoản có hiệu lực ngay như trước.
+- **"Hôm nay" không hỏi database:** `auto_plan::today_vn()` (UTC+7). Trong SQL vẫn dùng `(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date`.
+- **Truy vấn độc lập thì chạy đồng thời** bằng `tokio::try_join!` (pool tối đa 5 kết nối): `load_devices`, `dashboard_data`, `equipment_filter_options`, `server/history.rs::list` (thống kê ‖ trang dòng; "dòng gần nhất của thiết bị" tính ngay trong truy vấn dòng).
+- **Pool** (`server/db.rs`): không ping mỗi lần lấy kết nối nữa; chỉ ping khi kết nối đã rỗi từ `PING_IF_IDLE_SECS` (15 giây) trở lên. Kết nối rỗi quá `idle_timeout` (240 giây) vẫn bị đóng trước ngưỡng ~5 phút của Neon.
+- Đo thử bằng database giả lập độ trễ (RTT 50 ms) trên 1.500 thiết bị + 18.000 dòng lịch sử, thời gian dựng trang phía server (SSR): Tổng quan `/` 1,48 → 0,45 s; `/dashboard` 1,19 → 0,35 s; Kế hoạch năm 0,72 → 0,29 s; Lịch tháng 0,97 → 0,29 s; Lịch sử 1,20 → 0,20 s; Thiết bị 0,59 → 0,27 s. Đây là số đo trên máy thử với độ trễ MÔ PHỎNG, không phải số đo trên Render + Neon thật.
 
 ## 10. Chạy test
 
@@ -310,7 +331,7 @@ cargo check --lib --no-default-features --features hydrate --target wasm32-unkno
 
 Máy ít RAM có thể bị kill khi biên dịch: dùng `CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`. File `main.rs` có `#![recursion_limit = "256"]` vì từng gặp `queries overflow the depth limit`.
 
-`import_real_files` cần thư mục `data/` chứa CSV thật (bị `.gitignore`), nên fail trên máy không có thư mục đó. Không liên quan tới hub.
+Bộ test `import_real_files` (cần CSV thật trong `data/`) đã bị xóa cùng tính năng nhập Kế hoạch năm/Lịch tuần.
 
 ---
 
@@ -337,7 +358,7 @@ Cập nhật theo lần chạy gần nhất; xem lịch sử commit để biết
 ## 12. Việc còn mở
 
 - (Đã xong) `.gitattributes` cho `migrations/*.sql` đã có.
-- Kế hoạch tự tính (mục 9b) chưa thay ba chỗ còn dùng bảng cũ `maintenance_schedules`/`maintenance_executions`: trang Lịch sử `/maintenance/history`, ba thẻ "Công việc hoàn thành / chưa hoàn thành / quá hạn" ở Tổng quan, và nhập kế hoạch/lịch tuần từ CSV ở Nhập / Xuất. Cần quyết định bỏ hay nối với kế hoạch tự tính.
+- (Đã xong ở mục 9c) Trước đây còn ba chỗ dùng bảng cũ `maintenance_schedules`/`maintenance_executions`: trang Lịch sử `/maintenance/history`, ba thẻ "Công việc hoàn thành / chưa hoàn thành / quá hạn" ở Tổng quan, và nhập kế hoạch/lịch tuần từ CSV ở Nhập / Xuất.
 - Ẩn nút của tính năng đã tắt trên giao diện (hiện chỉ chặn ở server).
 - Quyết định có hiển thị `device_code` (cột D của sheet) hay không; nếu có thì đặt nhãn đúng.
 - Nhánh `fix-segmented-wrap` (sửa thanh tab Cài đặt không cuộn được trên điện thoại) chưa merge, chưa có PR.

@@ -3,8 +3,8 @@ use leptos::prelude::*;
 use super::icons::{Icon, IconKind};
 use crate::api::annual::AnnualFilter;
 use crate::api::equipment::EquipmentFilter;
-use crate::api::execution::ExecutionFilter;
-use crate::api::export::{annual_query, equipment_query, executions_query, export_href, monthly_query, DATASETS};
+use crate::api::history::HistoryFilter;
+use crate::api::export::{annual_query, equipment_query, export_href, history_query, monthly_query, DATASETS};
 use crate::api::monthly::{current_month, MonthlyFilter};
 use crate::state::{AppState, YEARS};
 
@@ -69,7 +69,7 @@ pub fn ExportPanel() -> impl IntoView {
 
     let dataset = RwSignal::new(0usize);
     let year = RwSignal::new(state.year.get_untracked());
-    // None = chưa chọn: lịch tuần dùng tháng hiện tại, thực hiện bảo trì dùng "cả năm"
+    // None = chưa chọn: lịch tháng dùng tháng hiện tại, lịch sử bảo trì dùng "cả năm"
     let month_sel = RwSignal::new(None::<i32>);
     let today = Resource::new(|| (), |_| current_month());
 
@@ -87,10 +87,7 @@ pub fn ExportPanel() -> impl IntoView {
         0 => equipment_query(&EquipmentFilter::default()),
         1 => annual_query(year.get(), &AnnualFilter::default()),
         2 => monthly_query(year.get(), monthly_month(), &MonthlyFilter::default()),
-        _ => executions_query(
-            year.get(),
-            &ExecutionFilter { month: exec_month(), ..Default::default() },
-        ),
+        _ => history_query(year.get(), &HistoryFilter { month: exec_month(), ..Default::default() }),
     });
     let code = move || DATASETS[dataset.get().min(DATASETS.len() - 1)].0;
     let csv = Signal::derive(move || export_href(code(), "csv", &query.get()));
@@ -197,7 +194,7 @@ pub fn ExportPanel() -> impl IntoView {
                 </Suspense>
             </div>
             <p class="mt-3 text-xs text-slate-500">
-                "Khuyến nghị dùng Excel (.xlsx). Bản CSV là UTF-8 có BOM; nếu Excel mở CSV mà dồn tất cả vào một cột, hãy mở bằng Data → From Text/CSV. Mỗi trang dữ liệu (Thiết bị, Kế hoạch năm, Lịch tháng, Thực hiện) cũng có nút xuất theo đúng bộ lọc bạn đang chọn."
+                "Khuyến nghị dùng Excel (.xlsx). Bản CSV là UTF-8 có BOM; nếu Excel mở CSV mà dồn tất cả vào một cột, hãy mở bằng Data → From Text/CSV. Mỗi trang dữ liệu (Thiết bị, Kế hoạch năm, Lịch tháng, Lịch sử) cũng có nút xuất theo đúng bộ lọc bạn đang chọn."
             </p>
         </div>
     }

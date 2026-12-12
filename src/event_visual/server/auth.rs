@@ -12,24 +12,14 @@ fn map_user(user: crate::server::auth::users::AuthUser) -> UserInfo {
 
 /// Đọc phiên đăng nhập chung của toàn ứng dụng (cookie md_session).
 pub async fn current_user() -> Result<Option<UserInfo>, ServerFnError> {
-    let headers: HeaderMap = leptos_axum::extract().await.map_err(super::internal)?;
-    let Some(token) = crate::server::auth::http::session_token(&headers) else {
-        return Ok(None);
-    };
-    let user = crate::server::auth::session::lookup(crate::server::db::pool(), &token)
-        .await
-        .map_err(super::internal)?;
+    let user = crate::api::auth::request_user().await?;
     Ok(user.map(map_user))
 }
 
 pub async fn require_user() -> Result<UserInfo, ServerFnError> {
-    let headers: HeaderMap = leptos_axum::extract().await.map_err(super::internal)?;
-    let token = crate::server::auth::http::session_token(&headers)
-        .ok_or_else(|| ServerFnError::new("Bạn chưa đăng nhập."))?;
-    let user = crate::server::auth::session::lookup(crate::server::db::pool(), &token)
-        .await
-        .map_err(super::internal)?
-        .ok_or_else(|| ServerFnError::new("Phiên đăng nhập đã hết hạn."))?;
+    let user = crate::api::auth::request_user()
+        .await?
+        .ok_or_else(|| ServerFnError::new("Bạn chưa đăng nhập hoặc phiên đăng nhập đã hết hạn."))?;
     if user.must_change_password {
         return Err(ServerFnError::new("Hãy đổi mật khẩu tạm trước khi tiếp tục."));
     }

@@ -116,7 +116,7 @@ fn month_weeks(year: i32, month: i32) -> Result<Vec<crate::server::weeks::WeekIn
     if !(2000..=2100).contains(&year) || !(1..=12).contains(&month) {
         return Err(ServerFnError::new("Năm hoặc tháng không hợp lệ"));
     }
-    Ok(crate::server::weeks::weeks_of_month(year, month as u32))
+    Ok(crate::server::weeks::weeks_in_month(year, month as u32))
 }
 
 #[cfg(feature = "ssr")]
@@ -138,13 +138,10 @@ pub(crate) fn push_search_group(qb: &mut sqlx::QueryBuilder<'_, sqlx::Postgres>,
 #[server]
 pub async fn current_month() -> Result<i32, ServerFnError> {
     use crate::api::auth::require_user;
-    use crate::server::db;
+    use chrono::Datelike;
 
     require_user().await?;
-    sqlx::query_scalar("SELECT EXTRACT(MONTH FROM (now() AT TIME ZONE 'Asia/Ho_Chi_Minh'))::int4")
-        .fetch_one(db::pool())
-        .await
-        .map_err(db_error)
+    Ok(crate::server::auto_plan::today_vn().month() as i32)
 }
 
 /// Lưới lịch tháng tự tính: mỗi thiết bị đến kỳ (hoặc đã bảo trì) trong tháng một dòng, mỗi tuần một ô.
@@ -171,7 +168,7 @@ pub async fn list_monthly_grid(
     let devices = plan::load_devices(pool, &filter.search, &filter.group, from, to)
         .await
         .map_err(db_error)?;
-    let all = plan::compute(devices, &plan::week_ranges(&info), today);
+    let all = plan::compute(devices, &plan::week_ranges(&info, year, month as u32), today);
     let stats = plan::stats(&all);
 
     let matching: Vec<plan::Computed> = all
@@ -231,7 +228,7 @@ pub async fn month_calendar(
     let today = plan::today(pool).await.map_err(db_error)?;
 
     let devices = plan::load_devices(pool, &search, &group, from, to).await.map_err(db_error)?;
-    let all = plan::compute(devices, &plan::week_ranges(&info), today);
+    let all = plan::compute(devices, &plan::week_ranges(&info, year, month as u32), today);
 
     let mut count = 0usize;
     let mut truncated = false;

@@ -390,12 +390,12 @@ Mọi chỉnh sửa dùng quy trình ở mục 6 (xem kết quả, hoàn tác, g
 2. Lấy **ngày bảo trì gần nhất** của thiết bị trong Lịch sử bảo trì (dữ liệu đồng bộ từ Google Sheet, khớp theo ID thiết bị, không phân biệt hoa thường). Kỳ đến hạn = ngày gần nhất + 1 × tần suất, + 2 × tần suất... Ví dụ gần nhất 01/01/2026, tần suất 6 tháng: đến hạn 01/07/2026, rồi 01/01/2027.
 3. Mỗi ô (tháng ở Kế hoạch năm, tuần ISO ở Lịch tháng): nếu Lịch sử bảo trì **đã có ngày bảo trì trong ô** thì hiện **ngày đó** (xanh, dd/mm); chưa có mà có kỳ đến hạn rơi vào ô thì hiện **X** (vàng = chưa quá hạn, đỏ = ngày dự kiến đã qua); còn lại để trống.
 4. Kỳ đã quá hạn mà chưa làm thì các kỳ sau cộng dồn theo chuỗi (ngày gần nhất + 1×, 2×, 3×... tần suất), kỳ nào chưa làm đều hiện X.
-5. Thiết bị có tần suất nhưng **chưa có dòng nào** trong Lịch sử bảo trì: không lên lịch, hiện ghi chú "Chưa có lịch sử bảo trì nên chưa tính được kỳ". Bộ lọc Trạng thái có mục "Chưa có lịch sử bảo trì" để tìm các thiết bị này.
+5. Thiết bị có tần suất nhưng **chưa có dòng nào** trong Lịch sử bảo trì: không lên lịch, hiện ghi chú "Chưa bảo trì". Bộ lọc Trạng thái có mục "Chưa bảo trì" để tìm các thiết bị này.
 6. Kỳ đến hạn **trước** ngày bảo trì gần nhất không được dựng lại (không có căn cứ), nên quá khứ chỉ hiện những lần bảo trì có thật.
-7. "Quá hạn" = ngày dự kiến nhỏ hơn hôm nay (giờ Việt Nam).
-8. Tuần ISO thuộc tháng chứa ngày thứ Năm của nó, nên một kỳ ngày 02/01 có thể hiện ở tuần 53 của tháng 12 trong Lịch tháng nhưng ở tháng 1 trong Kế hoạch năm.
+7. "Quá hạn" = ngày dự kiến nhỏ hơn hôm nay (giờ Việt Nam). Dòng Lịch sử bảo trì có ngày SAU hôm nay (nhập trước, gõ nhầm năm) **không được tính là đã bảo trì**: không hiện ngày xanh và không làm lệch kỳ kế tiếp.
+8. Lịch tháng chia theo tuần thứ Hai đến Chủ nhật (số tuần theo ISO 8601). Tuần vắt qua hai tháng hiện ở cả hai tháng, mỗi tháng chỉ tính các ngày thuộc tháng đó, nên 02/01/2027 chỉ nằm ở tháng 1/2027 (tuần 53), cùng kết quả với Kế hoạch năm.
 
-**Cách dùng.** Để kế hoạch đúng, cần (a) đặt tần suất cho thiết bị (trang Thiết bị → Sửa, hoặc cột TẦN SUẤT BẢO TRÌ trong sheet danh sách thiết bị), (b) đồng bộ sheet Lịch sử bảo trì ở Cài đặt → Nguồn dữ liệu. Bộ lọc ở hai trang: tìm kiếm, nhóm, trạng thái ("Có kỳ chưa làm", "Đã quá hạn", "Chưa có lịch sử bảo trì").
+**Cách dùng.** Để kế hoạch đúng, cần (a) đặt tần suất cho thiết bị (trang Thiết bị → Sửa, hoặc cột TẦN SUẤT BẢO TRÌ trong sheet danh sách thiết bị), (b) đồng bộ sheet Lịch sử bảo trì ở Cài đặt → Nguồn dữ liệu. Bộ lọc ở hai trang: nhóm và trạng thái, chọn xong bấm "Xem kết quả" mới áp dụng ("Có kỳ chưa làm", "Đã quá hạn", "Chưa có lịch sử bảo trì").
 
 **Cách đổi.**
 
@@ -409,7 +409,24 @@ Mọi chỉnh sửa dùng quy trình ở mục 6 (xem kết quả, hoàn tác, g
 | Mục "Sắp đến hạn" (30 ngày tới) | `src/api/dashboard.rs` (`horizon`) |
 | Nội dung file xuất | `src/server/export/data.rs` (`annual`, `monthly`) |
 
-**Việc không còn dùng nữa.** Bảng `maintenance_plans`, `plan_months`, `maintenance_schedules` vẫn nằm trong database (dữ liệu nhập tay cũ) nhưng không còn hiển thị. Trang **Lịch sử** (`/maintenance/history`, thực hiện theo lịch tuần) và chức năng nhập kế hoạch/lịch tuần từ CSV ở Nhập / Xuất vẫn dùng các bảng cũ đó và chưa đổi.
+**Việc không còn dùng nữa.** Các bảng cũ `maintenance_plans`, `plan_months`, `maintenance_schedules`, `maintenance_executions` vẫn nằm trong database (dữ liệu nhập tay cũ) nhưng không còn được đọc hay hiển thị ở đâu. Trang Lịch sử, ba thẻ công việc ở Tổng quan, Nhập / Xuất và file xuất Lịch sử đều đã chuyển sang dùng Lịch sử bảo trì (bảng `maintenance_log_entries`).
+
+## Lịch sử bảo trì, nhập file dự phòng, thêm tay — hướng dẫn sử dụng
+
+**Lịch sử bảo trì** (`/maintenance/history`) liệt kê các lần bảo trì đã thực hiện. Mỗi dòng có **Nguồn**: *Google Sheet* (đồng bộ ở Cài đặt → Nguồn dữ liệu), *File nhập* (nhập CSV ở Nhập / Xuất) hoặc *Nhập tay* (nút "Thêm lần bảo trì"). Cả ba nguồn cùng đổ vào một bảng nên Kế hoạch năm, Lịch tháng và Tổng quan tự cập nhật. Cột "Kỳ kế tiếp" = ngày bảo trì gần nhất của thiết bị + tần suất, chỉ hiện ở dòng gần nhất của mỗi thiết bị có tần suất. Dòng có ngày sau hôm nay hiện màu vàng "chưa tính vào kế hoạch". ID chưa có trong danh sách thiết bị hiện màu vàng (vẫn lưu, tự khớp khi thiết bị được thêm).
+
+**Thêm tay** (Biên tập viên trở lên): bấm "Thêm lần bảo trì", chọn thiết bị, ngày (không được sau hôm nay), hình thức, nội dung. Trùng một dòng đã có (cùng ngày, ID, hình thức, nội dung, kể cả từ sheet) thì bị từ chối. **Xóa** chỉ áp dụng cho dòng nhập tay và dòng từ file (dòng từ Google Sheet sẽ được đồng bộ lại nên không xóa ở đây, hãy sửa trong sheet). Mỗi lần thêm/xóa ghi vào Nhật ký thay đổi (đối tượng "Lịch sử bảo trì").
+
+**Nhập từ file CSV** (Nhập / Xuất, chỉ quản trị viên; dùng khi chưa đồng bộ được Google Sheet): tải file mẫu, điền, chọn file, xem trước (chưa ghi gì), rồi xác nhận. Cột giống sheet Lịch sử bảo trì: NGÀY BẢO TRÌ, ID THIẾT BỊ (bắt buộc), HÌNH THỨC, NỘI DUNG BẢO TRÌ, NGƯỜI THỰC HIỆN, NGƯỜI HỖ TRỢ, GHI CHÚ... Dòng lỗi (ngày sai, thiếu ID, ngày tương lai) bị bỏ qua, các dòng hợp lệ vẫn nhập. Dòng đã có thì bỏ qua nên nhập lại cùng file không nhân đôi. Loại nhập Kế hoạch năm và Lịch tuần cũ đã bỏ.
+
+| Muốn đổi | Sửa ở đâu |
+|---|---|
+| Cột, bộ lọc, "Kỳ kế tiếp" của bảng Lịch sử | `src/components/history_table.rs`, `src/pages/history.rs`, truy vấn ở `src/server/history.rs` (`list`) |
+| Biểu mẫu thêm tay, xác nhận xóa | `src/components/history_forms.rs`; kiểm tra dữ liệu ở `src/server/history.rs` (`add_entry`, `delete_entry`) |
+| Quy tắc nhập file (cột, dòng lỗi, ID lạ) | `src/server/history.rs` (`import_file`) dùng `parse_maintenance` của `src/server/sheet_sync/parse.rs` |
+| File CSV mẫu | `src/api/import.rs` (`TEMPLATE_CSV`) |
+| Khung xem trước nhập file | `src/components/import_panels.rs`, `src/pages/import_export.rs` |
+| Nội dung file xuất Lịch sử | `src/server/export/data.rs` (`history`) |
 
 ## Nguồn dữ liệu (Cài đặt) — hướng dẫn sử dụng
 
@@ -484,6 +501,8 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
 | 2026-12-12 | — | /settings | Bỏ tiêu đề "Cài đặt" và dòng mô tả ở đầu trang Cài đặt (tên trang đã có ở menu) | `src/pages/settings.rs`, `src/components/settings_sources.rs` | Mở Cài đặt → Nguồn dữ liệu: không còn tiêu đề "Cài đặt" và "Google Sheet", chỉ còn dòng mô tả; nhóm Mail vẫn có tiêu đề để tách nhóm |
+| 2026-12-12 | — | mọi trang | Tải trang nhanh hơn: mỗi yêu cầu chỉ tra phiên đăng nhập một lần, "hôm nay" tính ngay trên server, các truy vấn độc lập chạy đồng thời, kết nối database không ping lại mỗi lần (chỉ khi rỗi lâu) | `src/server/auth/{session,middleware}.rs`, `src/server/apps.rs`, `src/api/auth.rs`, `src/server/auto_plan.rs`, `src/api/dashboard.rs`, `src/server/history.rs`, `src/server/db.rs` | Mở các trang, chuyển qua lại giữa Tổng quan / Kế hoạch năm / Lịch sử: vòng tròn tải góc phải dưới ít hiện hơn |
+| 2026-12-12 | — | /maintenance/history, /import-export, /dashboard, /maintenance/monthly, /maintenance/annual | Lịch sử bảo trì thành danh sách các lần đã làm (Google Sheet, file, nhập tay) có nút Thêm lần bảo trì, Xóa, cột Kỳ kế tiếp; Nhập / Xuất chỉ còn nhập Lịch sử bảo trì từ CSV (dự phòng); ba thẻ công việc ở Tổng quan (Đã hoàn thành, Đang thực hiện, Trễ hạn) và biểu đồ theo tuần của tháng tính từ kế hoạch tự tính; Lịch tháng cắt tuần theo ranh giới tháng; bộ lọc có nút Xem kết quả | `src/server/history.rs`, `src/api/history.rs`, `src/api/import.rs`, `src/components/{history_table,history_forms,import_panels,plan_filters,charts}.rs`, `src/pages/{history,import_export,dashboard}.rs`, `migrations/0014_history_origin.sql` | Mở Lịch sử: thấy cột Nguồn; Nhập / Xuất: tải file mẫu, chọn file, xem trước; Tổng quan: biểu đồ có các tuần của tháng |
 | 2026-12-12 | — | /maintenance/annual, /maintenance/monthly, /dashboard, /equipment/<mã>, file xuất | Kế hoạch năm và Lịch tháng chuyển sang TỰ TÍNH từ tần suất + ngày bảo trì gần nhất trong Lịch sử bảo trì (ô hiện ngày đã làm, X vàng/đỏ cho kỳ chưa làm), chỉ xem; thẻ Tổng quan, Sắp đến hạn, chi tiết thiết bị và file Excel/CSV dùng cùng kết quả; bỏ nút Lưu / Tạo từ năm trước / Đối soát và hai tính năng Sửa kế hoạch năm, Sửa lịch tháng | `src/server/auto_plan.rs`, `src/api/{plan,annual,monthly,dashboard,equipment}.rs`, `src/components/{plan_cell,plan_filters,annual_grid,monthly_grid,cards}.rs`, `src/pages/{annual,monthly,dashboard,equipment_detail}.rs`, `src/server/export/data.rs`, `src/apps.rs` | Mở Kế hoạch năm: mỗi thiết bị có tần suất một dòng, ô ngày xanh hoặc X; mở Lịch tháng; Tổng quan hiện thẻ Đã thực hiện / Chưa thực hiện |
 | 2026-12-12 | — | mọi hộp thoại (Thêm nguồn, Sửa...), /settings | Sửa lỗi hộp thoại và thanh nổi nằm ngoài màn hình (bị tính theo khung trang cao thay vì màn hình): bỏ `backdrop-blur` của khung trang và đổi hiệu ứng `fade-up` sang `backwards`; trang Cài đặt không còn dòng breadcrumb "Cài đặt" trùng tiêu đề | `src/components/layout.rs`, `src/components/{nav,breadcrumb}.rs`, `style/tailwind.css` | Mở Cài đặt → Nguồn dữ liệu → + Thêm nguồn khi đã cuộn xuống: hộp nằm giữa màn hình |
 | 2026-12-12 | — | QUẢN TRỊ, /settings, /events, /events/banquet | Thanh tab Cài đặt lên hàng menu con dưới QUẢN TRỊ (chọn tab bằng `?tab=`); tab "Nguồn Google Sheet" đổi tên **Nguồn dữ liệu**, chia nhóm Google Sheet và Mail; Lịch Banquet thành một nguồn Google Sheet quản lý như thiết bị, đồng bộ có hộp xem trước (migration 0013); quét mail chuyển vào nhóm Mail; bỏ nút ⟳ LÀM MỚI ở Lịch và ⟳ ĐỒNG BỘ ở Banquet; `/events/admin` chuyển về Cài đặt; chỉ còn một vòng tròn tải | `src/pages/settings.rs`, `src/components/{nav,app_header,settings_sources,settings_mail,settings_sheets,sheet_sync_modal,slow_hint}.rs`, `src/event_visual/{app,api}.rs`, `src/event_visual/server/banquet.rs`, `migrations/0013_banquet_source.sql` | Đăng nhập ADMIN → QUẢN TRỊ: hàng tab dưới menu; Nguồn dữ liệu có nhóm Google Sheet (thẻ Lịch Banquet) và Mail; /events và /events/banquet không còn nút đồng bộ |

@@ -1,26 +1,15 @@
 use leptos::prelude::*;
 
-use crate::api::import::{commit_import, list_imports, preview_import};
+use crate::api::import::{commit_import, list_imports, preview_import, template_href};
 use crate::browser::read_chosen_file;
 use crate::components::cards::ChartCard;
 use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
 use crate::components::import_panels::{summary_text, PreviewPanel, RecentImportsTable};
 use crate::components::modal::Modal;
 use crate::components::page::PageHeader;
-use crate::components::segmented::Segmented;
 use crate::components::toast::Toasts;
-use crate::state::{AppState, UserContext, YEARS};
+use crate::state::UserContext;
 use crate::components::export_links::ExportPanel;
-
-static KINDS: &[&str] = &["Kế hoạch năm", "Lịch tuần"];
-
-fn kind_code(index: usize) -> &'static str {
-    if index == 0 {
-        "ANNUAL"
-    } else {
-        "WEEKLY"
-    }
-}
 
 #[component]
 pub fn ImportExportPage() -> impl IntoView {
@@ -55,42 +44,27 @@ pub fn ImportExportPage() -> impl IntoView {
 
 #[component]
 fn ImportSection() -> impl IntoView {
-    let state = expect_context::<AppState>();
     let toasts = expect_context::<Toasts>();
 
-    let kind = RwSignal::new(0usize);
-    // Chuỗi rỗng = tự nhận năm từ file (chỉ dùng được cho kế hoạch năm)
-    let year_choice = RwSignal::new(String::new());
     // (tên file, nội dung) của file đã chọn
     let file = RwSignal::new(None::<(String, String)>);
     let file_error = RwSignal::new(None::<String>);
-    let accept = RwSignal::new(false);
     let confirm_open = RwSignal::new(false);
     let commit_error = RwSignal::new(None::<String>);
     let refresh = RwSignal::new(0u32);
     // Đổi số này để dựng lại ô chọn file (xóa tên file cũ) sau khi nhập xong
     let input_key = RwSignal::new(0u32);
 
-    // Lịch tuần bắt buộc có năm: mặc định theo năm đang chọn ở thanh trên
-    Effect::new(move |_| {
-        if kind.get() == 1 && year_choice.with(|y| y.is_empty()) {
-            year_choice.set(state.year.get_untracked().to_string());
-        }
-    });
-
-    // ---- Xem trước: tự chạy khi chọn file, hoặc đổi loại file / năm ----
-    let preview_action = Action::new(|input: &(String, String, String, String)| {
-        let (kind, year, name, text) = input.clone();
-        async move { preview_import(kind, year, name, text).await }
+    // ---- Xem trước: tự chạy khi chọn file ----
+    let preview_action = Action::new(|input: &(String, String)| {
+        let (name, text) = input.clone();
+        async move { preview_import(name, text).await }
     });
     let checking = preview_action.pending();
 
     Effect::new(move |_| {
-        let k = kind.get();
-        let year = year_choice.get();
         if let Some((name, text)) = file.get() {
-            accept.set(false);
-            preview_action.dispatch((kind_code(k).to_string(), year, name, text));
+            preview_action.dispatch((name, text));
         }
     });
 
@@ -106,9 +80,9 @@ fn ImportSection() -> impl IntoView {
     };
 
     // ---- Nhập thật ----
-    let commit_action = Action::new(|input: &(String, String, String, String, bool)| {
-        let (kind, year, name, text, accept) = input.clone();
-        async move { commit_import(kind, year, name, text, accept).await }
+    let commit_action = Action::new(|input: &(String, String)| {
+        let (name, text) = input.clone();
+        async move { commit_import(name, text).await }
     });
     let committing = commit_action.pending();
 
@@ -117,7 +91,6 @@ fn ImportSection() -> impl IntoView {
             toasts.push(true, r.message.clone());
             confirm_open.set(false);
             file.set(None);
-            accept.set(false);
             input_key.update(|n| *n += 1);
             refresh.update(|n| *n += 1);
         }
@@ -131,59 +104,28 @@ fn ImportSection() -> impl IntoView {
         confirm_open.set(true);
     });
 
-    let year_options = move || {
-        let weekly = kind.get() == 1;
-        let auto = (!weekly).then(|| {
-            view! {
-                <option class="bg-slate-900" value="" selected=move || year_choice.get().is_empty()>
-                    "Tự nhận từ file"
-                </option>
-            }
-        });
-        let years = YEARS
-            .iter()
-            .map(|&y| {
-                view! {
-                    <option class="bg-slate-900" value=y.to_string() selected=move || year_choice.get() == y.to_string()>
-                        {format!("Năm {y}")}
-                    </option>
-                }
-            })
-            .collect_view();
-        view! { {auto} {years} }
-    };
-
     let imports = Resource::new(move || refresh.get(), |_| list_imports());
 
     view! {
         <div class="space-y-4">
             <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5">
-                <p class="mb-4 text-sm font-semibold text-white">"1. Chọn loại file và năm"</p>
-                <div class="flex flex-wrap items-end gap-4">
-                    <div>
-                        <p class="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-slate-400">"Loại file"</p>
-                        <Segmented options=KINDS selected=kind />
-                    </div>
-                    <label class="block">
-                        <span class="mb-1.5 block text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                            {move || if kind.get() == 1 { "Năm ISO của các cột TUẦN" } else { "Năm kế hoạch" }}
-                        </span>
-                        <select
-                            class="h-10 rounded-xl border border-white/10 bg-slate-900/70 px-3 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
-                            on:change=move |ev| year_choice.set(event_target_value(&ev))
-                        >
-                            {year_options}
-                        </select>
-                    </label>
+                <p class="text-sm font-semibold text-white">"Nhập lịch sử bảo trì từ file (dự phòng)"</p>
+                <p class="mb-4 mt-1 text-xs text-slate-400">
+                    "Dùng khi chưa đồng bộ được Google Sheet hoặc cần bổ sung dữ liệu thủ công. Dữ liệu nhập vào được dùng y như dữ liệu từ Google Sheet: Kế hoạch năm, Lịch tháng và Tổng quan tự cập nhật."
+                </p>
+
+                <p class="mb-3 text-sm font-semibold text-white">"1. Tải file mẫu và điền"</p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <a
+                        href=template_href()
+                        download="mau_lich_su_bao_tri.csv"
+                        class="inline-flex h-9 items-center rounded-full border border-white/10 px-4 text-xs text-slate-200 transition hover:bg-white/5 hover:text-white"
+                    >
+                        "Tải file mẫu (CSV)"
+                    </a>
                 </div>
-                <p class="mt-3 text-xs text-slate-500">
-                    {move || {
-                        if kind.get() == 1 {
-                            "Lịch tuần: file không ghi năm nên bạn phải chọn. Các dòng có ID không khớp sẽ được đề xuất ghép theo tên thiết bị trong hệ thống."
-                        } else {
-                            "Kế hoạch năm: năm được lấy từ ô \"Năm\" ở đầu file (ví dụ 2027). Bạn có thể chọn năm khác nếu cần."
-                        }
-                    }}
+                <p class="mt-2 text-xs text-slate-500">
+                    "Các cột: NGÀY BẢO TRÌ · ID THIẾT BỊ · HÌNH THỨC · NỘI DUNG BẢO TRÌ · NGƯỜI THỰC HIỆN · NGƯỜI HỖ TRỢ · GHI CHÚ (cùng tên cột với sheet Lịch sử bảo trì). Chỉ ID và NGÀY là bắt buộc. Ngày dạng dd/mm/yyyy hoặc yyyy-mm-dd, không được sau hôm nay."
                 </p>
 
                 <p class="mb-3 mt-6 text-sm font-semibold text-white">"2. Chọn file CSV"</p>
@@ -218,7 +160,7 @@ fn ImportSection() -> impl IntoView {
                     return view! { <TableSkeleton /> }.into_any();
                 }
                 match preview_action.value().get() {
-                    Some(Ok(p)) => view! { <PreviewPanel preview=p accept=accept on_commit=on_commit /> }.into_any(),
+                    Some(Ok(p)) => view! { <PreviewPanel preview=p on_commit=on_commit /> }.into_any(),
                     Some(Err(e)) => view! {
                         <ErrorNotice title="Không kiểm tra được file." message=e.to_string() />
                     }
@@ -227,7 +169,7 @@ fn ImportSection() -> impl IntoView {
                 }
             }}
 
-            <ChartCard title="Nhập gần đây" subtitle="20 lần nhập mới nhất (từ giao diện và từ dòng lệnh)">
+            <ChartCard title="Nhập gần đây" subtitle="20 lần nhập mới nhất">
                 <Transition fallback=|| view! { <p class="py-6 text-center text-sm text-slate-500">"Đang tải..."</p> }>
                     {move || {
                         imports.get().map(|result| match result {
@@ -275,13 +217,7 @@ fn ImportSection() -> impl IntoView {
                                 disabled=move || committing.get()
                                 on:click=move |_| {
                                     if let Some((name, text)) = file.get_untracked() {
-                                        commit_action.dispatch((
-                                            kind_code(kind.get_untracked()).to_string(),
-                                            year_choice.get_untracked(),
-                                            name,
-                                            text,
-                                            accept.get_untracked(),
-                                        ));
+                                        commit_action.dispatch((name, text));
                                     }
                                 }
                             >

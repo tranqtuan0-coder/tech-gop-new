@@ -1,11 +1,18 @@
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
 
+/// Một tài khoản để chọn (ví dụ lọc nhật ký theo người thực hiện).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AssigneeOption {
+    pub id: String,
+    pub label: String,
+}
+
 use crate::api::equipment::MutationResult;
-use crate::api::execution::AssigneeOption;
 
 pub const ROLES: [&str; 3] = ["ADMIN", "EDITOR", "VIEWER"];
-pub const AUDIT_ENTITIES: [&str; 6] = ["equipment", "user", "import_log", "annual_plan", "sheet_source", "app"];
+pub const AUDIT_ENTITIES: [&str; 7] =
+    ["equipment", "user", "import_log", "annual_plan", "sheet_source", "app", "maintenance_log"];
 pub const AUDIT_ACTIONS: [&str; 4] = ["CREATE", "UPDATE", "DELETE", "IMPORT"];
 pub const DEFAULT_AUDIT_PAGE_SIZE: i64 = 50;
 
@@ -35,6 +42,7 @@ pub fn entity_label(entity: &str) -> &'static str {
         "annual_plan" => "Kế hoạch năm",
         "sheet_source" => "Nguồn Google Sheet",
         "app" => "Ứng dụng",
+        "maintenance_log" => "Lịch sử bảo trì",
         _ => "Khác",
     }
 }

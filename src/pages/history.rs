@@ -1,123 +1,81 @@
-use std::collections::HashMap;
-
 use leptos::prelude::*;
 
 use crate::api::equipment::equipment_filter_options;
-use crate::api::execution::{
-    encode_bulk_items, list_assignees, list_executions, status_label, BulkItem, ExecutionFilter, ExecutionItem,
-    ExecutionRows, STATUS_FILTERS,
+use crate::api::export::history_query;
+use crate::api::history::{
+    history_device_options, list_history, origin_label, HistoryFilter, HistoryItem, HistoryRows, ORIGINS,
 };
 use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
-use crate::components::execution_forms::{BulkExecutionModal, ExecutionEditModal};
-use crate::components::execution_table::ExecutionTable;
+use crate::components::export_links::ExportLinks;
 use crate::components::form::FilterSelect;
+use crate::components::history_forms::{AddHistoryModal, DeleteHistoryModal};
+use crate::components::history_table::HistoryTable;
 use crate::components::icons::{Icon, IconKind};
 use crate::components::page::PageHeader;
 use crate::components::year_select::YearSelect;
 use crate::state::{AppState, UserContext};
-use crate::api::export::executions_query;
-use crate::components::export_links::ExportLinks;
-fn chip_class(active: bool) -> &'static str {
-    if active {
-        "rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-slate-900 transition"
-    } else {
-        "rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-slate-300 transition hover:bg-white/5 hover:text-white"
+
+const SELECT_CLASS: &str = "h-10 w-full rounded-xl border border-white/10 bg-slate-900/70 px-3 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/30";
+
+fn fmt(n: i64) -> String {
+    crate::components::format::fmt_int(n)
+}
+
+/// Dòng tóm tắt phía trên bảng.
+#[component]
+fn Summary(data: HistoryRows) -> impl IntoView {
+    let s = data.stats;
+    view! {
+        <p class="mb-2 mt-4 text-sm text-slate-300">
+            {format!("Năm {}: ", data.year)}<b>{fmt(s.entries)}</b>" lần bảo trì · "<b>{fmt(s.devices)}</b>" thiết bị · "
+            {origin_label("sheet")}" "<b class="text-cyan-300">{fmt(s.sheet)}</b>" · "
+            {origin_label("file")}" "<b class="text-violet-300">{fmt(s.file)}</b>" · "
+            {origin_label("manual")}" "<b class="text-emerald-300">{fmt(s.manual)}</b>
+            {(s.unknown_devices > 0).then(|| view! {
+                " · "<b class="text-amber-300">{fmt(s.unknown_devices)}</b>" ID chưa có trong danh sách thiết bị"
+            })}
+        </p>
     }
 }
 
-/// Các nút lọc theo trạng thái, kèm số lượng.
-#[component]
-fn StatusChips(data: ExecutionRows, filter: RwSignal<ExecutionFilter>) -> impl IntoView {
-    let counts: HashMap<String, i64> = data.counts.iter().map(|c| (c.status.clone(), c.count)).collect();
-    let all: i64 = counts.values().sum();
-
-    let all_chip = view! {
-        <button
-            type="button"
-            class=move || chip_class(filter.with(|f| f.status.is_empty()))
-            on:click=move |_| filter.update(|f| {
-                f.status = String::new();
-                f.page = 1;
-            })
-        >
-            {format!("Tất cả ({all})")}
-        </button>
-    };
-
-    let chips = STATUS_FILTERS
-        .iter()
-        .map(|&code| {
-            let n = counts.get(code).copied().unwrap_or(0);
-            view! {
-                <button
-                    type="button"
-                    class=move || chip_class(filter.with(|f| f.status == code))
-                    on:click=move |_| filter.update(|f| {
-                        f.status = code.to_string();
-                        f.page = 1;
-                    })
-                >
-                    {format!("{} ({n})", status_label(code))}
-                </button>
-            }
-        })
-        .collect_view();
-
-    view! { <div class="mb-4 flex flex-wrap gap-2">{all_chip}{chips}</div> }
-}
-
+/// Lịch sử bảo trì: danh sách các lần đã làm. Kế hoạch năm/tháng tự tính từ dữ liệu này.
 #[component]
 pub fn HistoryPage() -> impl IntoView {
     let state = expect_context::<AppState>();
     let user = expect_context::<UserContext>();
 
     // Chỉ để ẩn/hiện nút; server vẫn kiểm tra quyền thật ở mỗi thao tác ghi
-    let can_edit = move || {
-        user.0
-            .get()
-            .and_then(|r| r.ok())
-            .flatten()
-            .map(|u| u.can_edit())
-            .unwrap_or(false)
-    };
+    let can_edit = move || user.0.get().and_then(|r| r.ok()).flatten().map(|u| u.can_edit()).unwrap_or(false);
 
-    let filter = RwSignal::new(ExecutionFilter::default());
-    // Các lịch đang được chọn: mã lịch -> phiên bản kết quả lúc chọn. Giữ nguyên khi chuyển trang.
-    let selected = RwSignal::new(HashMap::<String, i64>::new());
+    let filter = RwSignal::new(HistoryFilter::default());
     let refresh = RwSignal::new(0u32);
-
     let rows = Resource::new(
         move || (state.year.get(), filter.get(), refresh.get()),
-        |(year, f, _)| list_executions(year, f),
+        |(year, f, _)| list_history(year, f),
     );
-    let assignees = Resource::new(
-        move || can_edit(),
-        |editor| async move {
-            if editor {
-                list_assignees().await
+    let options = Resource::new(|| (), |_| equipment_filter_options());
+
+    // Đổi năm: về trang đầu
+    Effect::new(move |previous: Option<i32>| {
+        let year = state.year.get();
+        if previous.is_some_and(|p| p != year) {
+            filter.update(|f| f.page = 1);
+        }
+        year
+    });
+
+    let adding = RwSignal::new(false);
+    let deleting = RwSignal::new(None::<HistoryItem>);
+    let devices = Resource::new(
+        move || adding.get(),
+        |open| async move {
+            if open {
+                history_device_options().await
             } else {
                 Ok(Vec::new())
             }
         },
     );
-    let options = Resource::new(|| (), |_| equipment_filter_options());
-
-    // Đổi năm hoặc bộ lọc thì bỏ chọn (tránh cập nhật nhầm những dòng không còn hiển thị)
-    Effect::new(move |previous: Option<(i32, i32, String, String, String)>| {
-        let key = (
-            state.year.get(),
-            filter.with(|f| f.month),
-            filter.with(|f| f.status.clone()),
-            filter.with(|f| f.group.clone()),
-            filter.with(|f| f.search.clone()),
-        );
-        if let Some(prev) = &previous {
-            if prev != &key {
-                selected.set(HashMap::new());
-            }
-        }
-        key
-    });
 
     // ---- Tìm kiếm và lọc ----
     let draft = RwSignal::new(String::new());
@@ -129,9 +87,7 @@ pub fn HistoryPage() -> impl IntoView {
             f.page = 1;
         });
     };
-    let groups = Signal::derive(move || {
-        options.get().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default()
-    });
+    let groups = Signal::derive(move || options.get().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default());
     let month_options = (0..=12)
         .map(|m| {
             let label = if m == 0 { "Cả năm".to_string() } else { format!("Tháng {m}") };
@@ -150,19 +106,45 @@ pub fn HistoryPage() -> impl IntoView {
             });
         }
     };
-
-    // ---- Cập nhật từng lịch và hàng loạt ----
-    let editing = RwSignal::new(None::<ExecutionItem>);
-    let bulk_open = RwSignal::new(false);
+    let origin_options = std::iter::once(("", "Tất cả nguồn"))
+        .chain(ORIGINS.iter().map(|o| (*o, origin_label(o))))
+        .map(|(code, label)| {
+            view! {
+                <option class="bg-slate-900" value=code selected=move || filter.with(|f| f.origin == code)>
+                    {label}
+                </option>
+            }
+        })
+        .collect_view();
+    let on_origin_change = move |ev: leptos::ev::Event| {
+        let v = event_target_value(&ev);
+        filter.update(|f| {
+            f.origin = v;
+            f.page = 1;
+        });
+    };
 
     view! {
         <PageHeader
-            title="Thực hiện bảo trì"
-            description="Lịch tuần là kế hoạch. Kết quả thực hiện (hoàn thành, đang làm, hủy) được ghi nhận riêng ở đây."
+            title="Lịch sử bảo trì"
+            description="Các lần bảo trì đã thực hiện, lấy từ Google Sheet, file nhập hoặc nhập tay. Kế hoạch năm, Lịch tháng và Tổng quan tự tính từ dữ liệu này."
         >
             <YearSelect />
-            <ExportLinks dataset="executions" query=Signal::derive(move || executions_query(state.year.get(), &filter.get())) />
+            <ExportLinks dataset="history" query=Signal::derive(move || history_query(state.year.get(), &filter.get())) />
+            <Suspense fallback=|| ()>
+                {move || can_edit().then(|| view! {
+                    <button
+                        type="button"
+                        class="inline-flex h-9 items-center gap-1.5 rounded-full bg-cyan-400 px-4 text-xs font-semibold text-slate-950 transition hover:bg-cyan-300"
+                        on:click=move |_| adding.set(true)
+                    >
+                        <Icon kind=IconKind::Plus class="size-3.5" />
+                        "Thêm lần bảo trì"
+                    </button>
+                })}
+            </Suspense>
         </PageHeader>
+
         <div class="space-y-3 rounded-2xl border border-white/10 bg-slate-900/60 p-4">
             <form class="flex gap-2" on:submit=on_search>
                 <div class="relative flex-1">
@@ -171,7 +153,7 @@ pub fn HistoryPage() -> impl IntoView {
                     </span>
                     <input
                         type="search"
-                        placeholder="Tìm theo ID, tên hoặc vị trí..."
+                        placeholder="Tìm theo ID, tên thiết bị, nội dung hoặc người thực hiện..."
                         class="h-11 w-full rounded-xl border border-white/10 bg-slate-900/70 pl-10 pr-3 text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
                         prop:value=move || draft.get()
                         on:input=move |ev| draft.set(event_target_value(&ev))
@@ -184,16 +166,7 @@ pub fn HistoryPage() -> impl IntoView {
                     "Tìm"
                 </button>
             </form>
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <label class="block">
-                    <span class="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">"Tháng"</span>
-                    <select
-                        class="h-10 w-full rounded-xl border border-white/10 bg-slate-900/70 px-3 text-sm text-slate-100 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/30"
-                        on:change=on_month_change
-                    >
-                        {month_options}
-                    </select>
-                </label>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-4">
                 <FilterSelect
                     label="Nhóm thiết bị"
                     all_label="Tất cả nhóm"
@@ -206,13 +179,21 @@ pub fn HistoryPage() -> impl IntoView {
                         })
                     })
                 />
+                <label class="block">
+                    <span class="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">"Tháng"</span>
+                    <select class=SELECT_CLASS on:change=on_month_change>{month_options}</select>
+                </label>
+                <label class="block">
+                    <span class="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-400">"Nguồn dữ liệu"</span>
+                    <select class=SELECT_CLASS on:change=on_origin_change>{origin_options}</select>
+                </label>
                 <div class="flex items-end">
                     <button
                         type="button"
                         class="h-10 w-full rounded-xl border border-white/10 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white"
                         on:click=move |_| {
                             draft.set(String::new());
-                            filter.set(ExecutionFilter::default());
+                            filter.set(HistoryFilter::default());
                         }
                     >
                         "Xóa bộ lọc"
@@ -221,76 +202,41 @@ pub fn HistoryPage() -> impl IntoView {
             </div>
         </div>
 
-        <div class="mt-4">
-            <Transition fallback=|| view! { <TableSkeleton /> }>
-                {move || {
-                    rows.get().map(|result| match result {
-                        Ok(data) => {
-                            let chips_data = data.clone();
-                            let on_edit = Callback::new(move |item: ExecutionItem| editing.set(Some(item)));
-                            view! {
-                                <StatusChips data=chips_data filter=filter />
-                                <ExecutionTable
-                                    data=data
-                                    filter=filter
-                                    selected=selected
-                                    can_edit=can_edit()
-                                    on_edit=on_edit
-                                />
-                            }
-                            .into_any()
+        <Transition fallback=|| view! { <div class="mt-4"><TableSkeleton /></div> }>
+            {move || {
+                rows.get().map(|result| match result {
+                    Ok(data) => {
+                        let summary = data.clone();
+                        let on_delete = Callback::new(move |item: HistoryItem| deleting.set(Some(item)));
+                        view! {
+                            <Summary data=summary />
+                            <HistoryTable data=data filter=filter can_edit=can_edit() on_delete=on_delete />
                         }
-                        Err(e) => view! {
-                            <ErrorNotice title="Không tải được danh sách thực hiện." message=e.to_string() />
-                        }
-                        .into_any(),
-                    })
-                }}
-            </Transition>
-        </div>
+                        .into_any()
+                    }
+                    Err(e) => view! {
+                        <div class="mt-4">
+                            <ErrorNotice title="Không tải được Lịch sử bảo trì." message=e.to_string() />
+                        </div>
+                    }
+                    .into_any(),
+                })
+            }}
+        </Transition>
 
-        // Thanh cập nhật hàng loạt: chỉ hiện khi có lịch được chọn
-        <Suspense fallback=|| ()>
-        {move || {
-            let count = selected.with(|s| s.len());
-            (count > 0 && can_edit()).then(|| view! {
-                <div class="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/30 bg-slate-900/95 px-5 py-3 shadow-2xl backdrop-blur-xl">
-                    <p class="text-sm text-cyan-100">{format!("Đã chọn {count} lịch")}</p>
-                    <div class="flex gap-2">
-                        <button
-                            type="button"
-                            class="h-9 rounded-xl border border-white/10 px-4 text-sm text-slate-300 transition hover:bg-white/5 hover:text-white"
-                            on:click=move |_| selected.set(HashMap::new())
-                        >
-                            "Bỏ chọn"
-                        </button>
-                        <button
-                            type="button"
-                            class="h-9 rounded-xl bg-cyan-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
-                            on:click=move |_| bulk_open.set(true)
-                        >
-                            "Cập nhật kết quả"
-                        </button>
-                    </div>
-                </div>
-            })
-        }}
-        </Suspense>
-
-        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
+        // Resource đọc khi mở hộp thoại: để trong Suspense (quy tắc hydrate)
         <Suspense fallback=|| ()>
             {move || {
-                editing.get().map(|item| {
-                    let people = assignees.get_untracked().and_then(|r| r.ok()).unwrap_or_default();
+                adding.get().then(|| {
+                    let list = devices.get().and_then(|r| r.ok()).unwrap_or_default();
                     let today = rows.get_untracked().and_then(|r| r.ok()).map(|d| d.today).unwrap_or_default();
                     view! {
-                        <ExecutionEditModal
-                            item=item
+                        <AddHistoryModal
+                            devices=list
                             today=today
-                            assignees=people
-                            on_close=Callback::new(move |_| editing.set(None))
+                            on_close=Callback::new(move |_| adding.set(false))
                             on_saved=Callback::new(move |_| {
-                                editing.set(None);
+                                adding.set(false);
                                 refresh.update(|n| *n += 1);
                             })
                         />
@@ -298,37 +244,17 @@ pub fn HistoryPage() -> impl IntoView {
                 })
             }}
         </Suspense>
-
-        // Resource read when the dialog opens: keep it under Suspense (hydrate rule)
         <Suspense fallback=|| ()>
             {move || {
-                bulk_open.get().then(|| {
-                    let list: Vec<BulkItem> = selected.with_untracked(|s| {
-                        let mut v: Vec<BulkItem> = s
-                            .iter()
-                            .map(|(id, version)| BulkItem { schedule_id: id.clone(), version: *version })
-                            .collect();
-                        v.sort_by(|a, b| a.schedule_id.cmp(&b.schedule_id));
-                        v
-                    });
-                    let count = list.len();
-                    let encoded = encode_bulk_items(&list);
-                    let people = assignees.get_untracked().and_then(|r| r.ok()).unwrap_or_default();
-                    let today = rows.get_untracked().and_then(|r| r.ok()).map(|d| d.today).unwrap_or_default();
-                    view! {
-                        <BulkExecutionModal
-                            count=count
-                            items=encoded
-                            today=today
-                            assignees=people
-                            on_close=Callback::new(move |_| bulk_open.set(false))
-                            on_saved=Callback::new(move |_| {
-                                bulk_open.set(false);
-                                selected.set(HashMap::new());
-                                refresh.update(|n| *n += 1);
-                            })
-                        />
-                    }
+                deleting.get().map(|item| view! {
+                    <DeleteHistoryModal
+                        item=item
+                        on_close=Callback::new(move |_| deleting.set(None))
+                        on_deleted=Callback::new(move |_| {
+                            deleting.set(None);
+                            refresh.update(|n| *n += 1);
+                        })
+                    />
                 })
             }}
         </Suspense>

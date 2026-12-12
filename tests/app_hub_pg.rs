@@ -81,7 +81,7 @@ async fn app_hub_toggles_apps_independently() {
         .route("/events/{id}", get(ok))
         .route("/events/{id}/stage", get(ok))
         .route("/import-export", get(ok))
-        .route("/api/maintenance/save_execution123", post(ok))
+        .route("/api/maintenance/add_history_entry123", post(ok))
         .route("/api/maintenance/preview_sheet_sync123", post(ok))
         .route("/api/maintenance/list_equipment123", post(ok))
         .route("/api/events/load_week123", post(ok))
@@ -195,16 +195,16 @@ async fn app_hub_toggles_apps_independently() {
         assert_eq!(c.status("GET", "/events", tok).await.0, 200);
         assert_eq!(c.status("POST", "/api/events/load_week123", tok).await.0, 200);
     }
-    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &editor_tok).await.0, 200);
+    assert_eq!(c.status("POST", "/api/maintenance/add_history_entry123", &editor_tok).await.0, 200);
     apps::set_feature_enabled(&pool, admin_id, "maintenance.equipment_view", true).await.unwrap();
     assert_eq!(c.status("GET", "/equipment/A1", &viewer_tok).await.0, 200);
 
     // 8b. Đổi vai trò: bỏ EDITOR khỏi "Ghi nhận thực hiện" thì chỉ quản trị viên còn dùng được
     apps::set_feature_roles(&pool, admin_id, "maintenance.history_edit", &[]).await.unwrap();
-    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &editor_tok).await.0, 403);
-    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &admin_tok).await.0, 200);
+    assert_eq!(c.status("POST", "/api/maintenance/add_history_entry123", &editor_tok).await.0, 403);
+    assert_eq!(c.status("POST", "/api/maintenance/add_history_entry123", &admin_tok).await.0, 200);
     apps::set_feature_roles(&pool, admin_id, "maintenance.history_edit", &["EDITOR".to_string()]).await.unwrap();
-    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &editor_tok).await.0, 200);
+    assert_eq!(c.status("POST", "/api/maintenance/add_history_entry123", &editor_tok).await.0, 200);
 
     // 8c. Không mở rộng quyền vượt mức code cho phép: VIEWER bị bỏ khỏi tính năng EDITOR trở lên
     apps::set_feature_roles(&pool, admin_id, "maintenance.history_edit", &["EDITOR".to_string(), "VIEWER".to_string()])
@@ -212,7 +212,7 @@ async fn app_hub_toggles_apps_independently() {
         .unwrap();
     let fmap = apps::feature_settings(&pool).await.unwrap();
     assert_eq!(fmap["maintenance.history_edit"].allowed_roles, vec!["EDITOR".to_string()]);
-    assert_eq!(c.status("POST", "/api/maintenance/save_execution123", &viewer_tok).await.0, 403);
+    assert_eq!(c.status("POST", "/api/maintenance/add_history_entry123", &viewer_tok).await.0, 403);
     // Đồng bộ Google Sheet chỉ dành cho quản trị viên: thử cấp cho EDITOR thì bị bỏ, EDITOR vẫn không mở được
     apps::set_feature_roles(&pool, admin_id, "maintenance.sheet_sync", &["EDITOR".to_string()]).await.unwrap();
     assert_eq!(c.status("POST", "/api/maintenance/preview_sheet_sync123", &editor_tok).await.0, 403);

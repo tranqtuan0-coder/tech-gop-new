@@ -17,7 +17,7 @@ const USER: &[&str] = &[
     "list_monthly_grid",
     "month_calendar",
     "dashboard_data",
-    "list_executions",
+    "list_history",
     "list_repairs",
     "equipment_maintenance_log",
     "my_apps",
@@ -28,9 +28,9 @@ const EDITOR: &[&str] = &[
     "create_equipment",
     "update_equipment",
     "hide_equipment",
-    "list_assignees",
-    "save_execution",
-    "bulk_update_execution",
+    "history_device_options",
+    "add_history_entry",
+    "delete_history_entry",
 ];
 
 /// Chỉ Admin: người dùng, nhập dữ liệu, nhật ký.
@@ -172,7 +172,19 @@ fn every_server_function_is_classified_and_guarded() {
         "change_password phải giới hạn số lần sai"
     );
     assert!(body_of("change_password").contains("session::lookup"), "change_password phải kiểm tra phiên");
-    assert!(body_of("current_user").contains("session::lookup"), "current_user phải kiểm tra phiên");
+    // current_user và require_user đều đi qua `request_user`, nơi duy nhất quyết định "đã đăng nhập chưa":
+    // dùng kết quả middleware đã tra cho yêu cầu này, nếu không có thì tra database theo cookie.
+    assert!(body_of("current_user").contains("request_user()"), "current_user phải kiểm tra phiên (qua request_user)");
+    let auth_src = std::fs::read_to_string("src/api/auth.rs").expect("đọc src/api/auth.rs");
+    let ru = auth_src.split("pub async fn request_user").nth(1).expect("phải có request_user");
+    let ru = ru.split("pub async fn require_user").next().unwrap();
+    assert!(ru.contains("session::lookup"), "request_user phải tra phiên trong database khi middleware chưa tra");
+    assert!(ru.contains("RequestUser"), "request_user phải đọc RequestUser do middleware đặt");
+    let mw = std::fs::read_to_string("src/server/auth/middleware.rs").expect("đọc middleware.rs");
+    assert!(
+        mw.contains("RequestUser(u)") && mw.contains("session::lookup"),
+        "require_login phải tự tra phiên rồi mới đặt RequestUser (client không thể tự đặt extension)"
+    );
 
     println!("Đã kiểm tra {} hàm server", found.len());
 }
