@@ -54,6 +54,11 @@ impl PlanStats {
     pub fn total(&self) -> i64 {
         self.done + self.pending
     }
+
+    /// Đến kỳ nhưng chưa làm và CHƯA quá hạn ("đang thực hiện").
+    pub fn in_progress(&self) -> i64 {
+        (self.pending - self.overdue).max(0)
+    }
 }
 
 /// Bộ lọc trạng thái dùng chung cho hai trang.

@@ -70,7 +70,6 @@ pub fn MonthlyPage() -> impl IntoView {
         None => "…".to_string(),
     };
 
-    let draft = RwSignal::new(String::new());
     let groups = Signal::derive(move || {
         options.get().and_then(|r| r.ok()).map(|o| o.groups).unwrap_or_default()
     });
@@ -114,33 +113,17 @@ pub fn MonthlyPage() -> impl IntoView {
         </PageHeader>
 
         <PlanFilters
-            draft=draft
-            on_search=Callback::new(move |text: String| {
-                filter.update(|f| {
-                    f.search = text;
-                    f.page = 1;
-                })
-            })
             groups=groups
             group=Signal::derive(move || filter.with(|f| f.group.clone()))
-            on_group=Callback::new(move |v: String| {
-                filter.update(|f| {
-                    f.group = v;
-                    f.page = 1;
-                })
-            })
+            status=Signal::derive(move || filter.with(|f| f.status.clone()))
             status_all_label="Tất cả thiết bị trong tháng"
             status_options=STATUS_OPTIONS
-            status=Signal::derive(move || filter.with(|f| f.status.clone()))
-            on_status=Callback::new(move |v: String| {
+            on_apply=Callback::new(move |(group, status): (String, String)| {
                 filter.update(|f| {
-                    f.status = v;
+                    f.group = group;
+                    f.status = status;
                     f.page = 1;
                 })
-            })
-            on_clear=Callback::new(move |_| {
-                draft.set(String::new());
-                filter.set(MonthlyFilter::default());
             })
         />
 

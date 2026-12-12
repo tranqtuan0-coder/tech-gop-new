@@ -97,17 +97,15 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
     let month = data.month;
     let yp = data.year_plan.clone();
     let mp = data.month_plan.clone();
-    let e = data.executions.clone();
-
-    // Ba thẻ thực hiện chỉ có số khi đã có ít nhất một bản ghi thực hiện trong năm
-    let has_exec = e.total > 0;
-    let exec_empty = "Chưa có dữ liệu thực hiện";
-
-    let stale_note = (data.stale_schedules > 0).then(|| {
+    // Ba thẻ thực hiện chỉ có số khi năm đó có ít nhất một lượt trong kế hoạch tự tính
+    let has_plan = yp.total() > 0;
+    let (done_n, in_progress_n, overdue_n) = (yp.done, yp.in_progress(), yp.overdue);
+    let plan_empty = "Chưa có lượt bảo trì nào";
+    let no_history_note = (yp.no_history > 0).then(|| {
         view! {
             <CardNote text=format!(
-                "{} lịch tuần đã qua chưa được cập nhật kết quả",
-                fmt_int(data.stale_schedules)
+                "{} thiết bị có tần suất nhưng chưa bảo trì lần nào nên chưa tính được kỳ",
+                fmt_int(yp.no_history)
             ) />
         }
     });
@@ -162,16 +160,19 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
         view! { <ul class="divide-y divide-white/5">{rows}</ul> }.into_any()
     };
         // Biểu đồ cột chỉ hiện thông báo khi năm đó chưa có kế hoạch năm
-    let chart_message = if yp.total() > 0 {
+    let chart_message = if mp.total() > 0 {
         String::new()
     } else {
-        format!("Năm {year} chưa có lượt bảo trì nào (cần thiết bị có tần suất và lịch sử bảo trì)")
+        format!("Tháng {month}/{year} chưa có lượt bảo trì nào (cần thiết bị có tần suất và lịch sử bảo trì)")
     };
-        // Lấy sẵn các giá trị dùng trong nhiều thẻ, vì nội dung mỗi thẻ là một hàm `move`
+    // Lấy sẵn các giá trị dùng trong nhiều thẻ, vì nội dung mỗi thẻ là một hàm `move`
     let equipment_total = data.equipment_total;
     let group_count = data.groups.len();
     let groups = data.groups;
-    let monthly_plan = data.monthly_plan;
+    let week_counts: Vec<i64> = data.week_plan.iter().map(|w| w.count).collect();
+    let week_labels: Vec<String> = data.week_plan.iter().map(|w| format!("Tuần {}", w.week)).collect();
+    let week_ranges: Vec<String> = data.week_plan.iter().map(|w| w.range.clone()).collect();
+    let current_week = data.week_plan.iter().position(|w| w.current).map(|i| i as i32 + 1).unwrap_or(0);
     view! {
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <StatCard label="Tổng số thiết bị" icon=IconKind::Equipment tile_class="bg-cyan-400/15 text-cyan-300">
@@ -196,28 +197,32 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
             </StatCard>
 
             <StatCard label="Công việc đã hoàn thành" icon=IconKind::Check tile_class="bg-emerald-400/15 text-emerald-300">
-                <SourceLine source=format!("Năm {year}") value=has_exec.then_some(e.completed) empty=exec_empty unit="việc" />
+                <SourceLine source=format!("Năm {year}") value=has_plan.then_some(done_n) empty=plan_empty unit="lượt" />
+                {has_plan.then(|| view! { <CardNote text="Lượt có ngày bảo trì thật trong Lịch sử bảo trì." /> })}
             </StatCard>
 
-            <StatCard label="Công việc chưa hoàn thành" icon=IconKind::History tile_class="bg-amber-400/15 text-amber-300">
-                <SourceLine source=format!("Năm {year}") value=has_exec.then_some(e.open) empty=exec_empty unit="việc" />
+            <StatCard label="Công việc đang thực hiện" icon=IconKind::History tile_class="bg-amber-400/15 text-amber-300">
+                <SourceLine source=format!("Năm {year}") value=has_plan.then_some(in_progress_n) empty=plan_empty unit="lượt" />
+                {has_plan.then(|| view! { <CardNote text="Đã đến kỳ nhưng chưa quá hạn (hiện X vàng ở Kế hoạch năm)." /> })}
             </StatCard>
 
-            <StatCard label="Công việc quá hạn" icon=IconKind::Alert tile_class="bg-rose-400/15 text-rose-300">
-                <SourceLine source=format!("Năm {year}") value=has_exec.then_some(e.overdue) empty=exec_empty unit="việc" />
-                {stale_note}
+            <StatCard label="Công việc trễ hạn" icon=IconKind::Alert tile_class="bg-rose-400/15 text-rose-300">
+                <SourceLine source=format!("Năm {year}") value=has_plan.then_some(overdue_n) empty=plan_empty unit="lượt" />
+                {no_history_note}
             </StatCard>
         </div>
 
         <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
             <div class="lg:col-span-2">
                 <ChartCard
-                    title="Kế hoạch bảo trì theo tháng"
-                    subtitle=format!("Số thiết bị có ngày bảo trì hoặc đến kỳ mỗi tháng · kế hoạch tự tính năm {year}")
+                    title=format!("Kế hoạch bảo trì theo tuần · tháng {month}/{year}")
+                    subtitle="Số thiết bị có ngày bảo trì hoặc đến kỳ mỗi tuần, chỉ tính các ngày thuộc tháng này"
                 >
-                                                            <BarChart
-                        counts=monthly_plan
-                        selected=month
+                    <BarChart
+                        counts=week_counts
+                        labels=week_labels
+                        sub_labels=week_ranges
+                        selected=current_week
                         empty_message=chart_message
                     />
                 </ChartCard>

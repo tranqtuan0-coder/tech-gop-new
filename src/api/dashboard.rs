@@ -9,15 +9,17 @@ pub struct GroupCount {
     pub count: i64,
 }
 
-/// Số liệu từ các lần thực hiện bảo trì thực tế.
+/// Một tuần của tháng đang chọn (cột của biểu đồ "theo tuần").
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ExecutionStats {
-    pub total: i64,
-    pub completed: i64,
-    /// Đã lên kế hoạch hoặc đang thực hiện, chưa hoàn thành.
-    pub open: i64,
-    /// Chưa hoàn thành và ngày dự kiến đã qua.
-    pub overdue: i64,
+pub struct WeekBar {
+    /// Số tuần ISO, ví dụ 53.
+    pub week: i16,
+    /// Ví dụ "28/12 – 03/01" (cả tuần, kể cả ngày thuộc tháng khác).
+    pub range: String,
+    /// Số thiết bị có ngày bảo trì hoặc đến kỳ trong phần ngày thuộc tháng đang chọn.
+    pub count: i64,
+    /// Tuần chứa ngày hôm nay.
+    pub current: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -45,9 +47,8 @@ pub struct DashboardData {
     pub year_plan: PlanStats,
     /// Kế hoạch tự tính của tháng đang chọn (lượt = ô thiết bị × tuần ISO).
     pub month_plan: PlanStats,
-    pub executions: ExecutionStats,
-    /// Lịch tuần đã kết thúc nhưng chưa có kết quả thực hiện nào.
-    pub stale_schedules: i64,
+    /// Các tuần của tháng đang chọn (biểu đồ "Kế hoạch bảo trì theo tuần").
+    pub week_plan: Vec<WeekBar>,
     /// 12 phần tử: số thiết bị có ngày đã bảo trì hoặc đến kỳ trong từng tháng (kế hoạch tự tính).
     pub monthly_plan: Vec<i64>,
     pub upcoming: Vec<UpcomingItem>,
@@ -59,27 +60,6 @@ fn db_error(e: sqlx::Error) -> ServerFnError {
     eprintln!("Lỗi database: {e}");
     ServerFnError::new("Lỗi hệ thống, vui lòng thử lại sau.")
 }
-
-/// Một câu SQL trả về mọi con số cần thiết (một lần gọi qua mạng thay vì mười mấy lần).
-/// $1 = năm, $2 = ngày hôm nay (giờ Việt Nam). Kế hoạch bảo trì không nằm ở đây: nó được tự tính (`server/auto_plan.rs`).
-#[cfg(feature = "ssr")]
-const NUMBERS_SQL: &str = "
-SELECT
-  (SELECT count(*) FROM equipment WHERE deleted_at IS NULL),
-  (SELECT count(*) FROM maintenance_executions
-    WHERE EXTRACT(YEAR FROM planned_date)::int4 = $1::int4),
-  (SELECT count(*) FROM maintenance_executions
-    WHERE EXTRACT(YEAR FROM planned_date)::int4 = $1::int4 AND status = 'COMPLETED'),
-  (SELECT count(*) FROM maintenance_executions
-    WHERE EXTRACT(YEAR FROM planned_date)::int4 = $1::int4
-      AND status IN ('PLANNED', 'IN_PROGRESS')),
-  (SELECT count(*) FROM maintenance_executions
-    WHERE EXTRACT(YEAR FROM planned_date)::int4 = $1::int4
-      AND status IN ('PLANNED', 'IN_PROGRESS') AND planned_date < $2::date),
-  (SELECT count(*) FROM maintenance_schedules s
-    WHERE s.week_start + 6 < $2::date
-      AND NOT EXISTS (SELECT 1 FROM maintenance_executions x WHERE x.schedule_id = s.id))
-";
 
 /// Số liệu tổng quan theo năm và tháng. `month = None` nghĩa là tháng hiện tại (giờ Việt Nam).
 /// Mọi vai trò đã đăng nhập đều được xem.
@@ -110,9 +90,7 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
             .map_err(db_error)?;
     let month = month.unwrap_or(today.month() as i32);
 
-    let n: (i64, i64, i64, i64, i64, i64) = sqlx::query_as(NUMBERS_SQL)
-        .bind(year)
-        .bind(today)
+    let equipment_total: i64 = sqlx::query_scalar("SELECT count(*) FROM equipment WHERE deleted_at IS NULL")
         .fetch_one(pool)
         .await
         .map_err(db_error)?;
@@ -139,14 +117,26 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
 
     // Tháng đang chọn: các tuần có ngày trong tháng, mỗi tuần chỉ tính phần ngày thuộc tháng
     let weeks = crate::server::weeks::weeks_in_month(year, month as u32);
-    let month_plan = match (weeks.first(), weeks.last()) {
+    let (month_plan, week_plan) = match (weeks.first(), weeks.last()) {
         (Some(first), Some(last)) => {
             let devices = plan::load_devices(pool, "", "", first.start, last.end)
                 .await
                 .map_err(db_error)?;
-            plan::stats(&plan::compute(devices, &plan::week_ranges(&weeks, year, month as u32), today))
+            let items = plan::compute(devices, &plan::week_ranges(&weeks, year, month as u32), today);
+            let counts = plan::devices_per_cell(&items, weeks.len());
+            let bars = weeks
+                .iter()
+                .zip(counts)
+                .map(|(w, count)| WeekBar {
+                    week: w.week,
+                    range: format!("{} – {}", w.start.format("%d/%m"), w.end.format("%d/%m")),
+                    count,
+                    current: w.start <= today && today <= w.end,
+                })
+                .collect();
+            (plan::stats(&items), bars)
         }
-        _ => PlanStats::default(),
+        _ => (PlanStats::default(), Vec::new()),
     };
 
     // Sắp đến hạn: kỳ đầu tiên sau lần bảo trì gần nhất (gần nhất + tần suất) đã quá hạn hoặc trong 30 ngày tới
@@ -194,20 +184,14 @@ pub async fn dashboard_data(year: i32, month: Option<i32>) -> Result<DashboardDa
     Ok(DashboardData {
         year,
         month,
-        equipment_total: n.0,
+        equipment_total,
         groups: group_rows
             .into_iter()
             .map(|(name, count)| GroupCount { name, count })
             .collect(),
         year_plan,
         month_plan,
-        executions: ExecutionStats {
-            total: n.1,
-            completed: n.2,
-            open: n.3,
-            overdue: n.4,
-        },
-        stale_schedules: n.5,
+        week_plan,
         monthly_plan,
         upcoming,
         recent,

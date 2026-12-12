@@ -17,25 +17,28 @@ pub fn nice_step(max: i64) -> i64 {
         .unwrap_or(((max + 3) / 4).max(1))
 }
 
-/// Biểu đồ cột 12 tháng, vẽ bằng SVG. Cột của tháng đang chọn có màu nổi bật.
+/// Biểu đồ cột vẽ bằng SVG. `labels`/`sub_labels` (nếu có) là nhãn và chú thích dưới mỗi cột, mặc định T1..Tn.
+/// Cột thứ `selected` (đếm từ 1; 0 = không có) có màu nổi bật.
 #[component]
 pub fn BarChart(
     counts: Vec<i64>,
     selected: i32,
+    #[prop(optional)] labels: Vec<String>,
+    #[prop(optional)] sub_labels: Vec<String>,
     #[prop(optional, into)] empty_message: String,
 ) -> impl IntoView {
     const WIDTH: f64 = 600.0;
     const HEIGHT: f64 = 240.0;
     const LEFT: f64 = 40.0;
     const TOP: f64 = 16.0;
-    const BOTTOM: f64 = 28.0;
+    let bottom: f64 = if sub_labels.is_empty() { 28.0 } else { 42.0 };
 
     let max = counts.iter().copied().max().unwrap_or(0);
     let step = nice_step(max);
     let axis_max = (step * 4) as f64;
-    let plot_h = HEIGHT - TOP - BOTTOM;
-    let slot = (WIDTH - LEFT) / 12.0;
-    let bar_w = slot * 0.6;
+    let plot_h = HEIGHT - TOP - bottom;
+    let slot = (WIDTH - LEFT) / counts.len().max(1) as f64;
+    let bar_w = (slot * 0.6).min(64.0);
     let y_of = move |v: f64| TOP + plot_h * (1.0 - v / axis_max);
 
     let grid = (0..=4)
@@ -61,6 +64,8 @@ pub fn BarChart(
             let h = (plot_h * v as f64 / axis_max).max(min_h);
             let y = TOP + plot_h - h;
             let is_selected = month == selected;
+            let label = labels.get(i).cloned().unwrap_or_else(|| format!("T{month}"));
+            let sub = sub_labels.get(i).cloned().unwrap_or_default();
             let bar_class = if is_selected { "fill-cyan-400" } else { "fill-blue-500/60" };
             let label_class = if is_selected { "fill-cyan-300" } else { "fill-slate-500" };
             view! {
@@ -71,9 +76,14 @@ pub fn BarChart(
                             {v}
                         </text>
                     })}
-                    <text x=f(x + bar_w / 2.0) y=f(HEIGHT - 8.0) text-anchor="middle" font-size="10" class=label_class>
-                        {format!("T{month}")}
+                    <text x=f(x + bar_w / 2.0) y=f(HEIGHT - if sub.is_empty() { 8.0 } else { 22.0 }) text-anchor="middle" font-size="10" class=label_class>
+                        {label}
                     </text>
+                    {(!sub.is_empty()).then(|| view! {
+                        <text x=f(x + bar_w / 2.0) y=f(HEIGHT - 6.0) text-anchor="middle" font-size="9" class="fill-slate-500">
+                            {sub.clone()}
+                        </text>
+                    })}
                 </g>
             }
         })
@@ -92,7 +102,7 @@ pub fn BarChart(
 
     view! {
         <div class="relative">
-            <svg viewBox="0 0 600 240" class="w-full" role="img" aria-label="Số thiết bị cần bảo trì theo tháng">
+            <svg viewBox="0 0 600 240" class="w-full" role="img" aria-label="Số thiết bị cần bảo trì theo kỳ">
                 {grid}
                 {bars}
             </svg>
