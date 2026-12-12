@@ -14,7 +14,9 @@ body {
 
 /* Hiệu ứng xuất hiện: trượt nhẹ lên và hiện dần */
 @theme {
-  --animate-fade-up: fade-up 0.5s ease-out both;
+  /* `backwards` (không phải `both`): hết hiệu ứng phần tử trở về kiểu thường, không giữ `transform`.
+     Nếu giữ `transform`, mọi `position: fixed` bên trong (hộp thoại, thanh nổi) bị kẹt vào phần tử này thay vì màn hình. */
+  --animate-fade-up: fade-up 0.5s ease-out backwards;
 
   @keyframes fade-up {
     from {

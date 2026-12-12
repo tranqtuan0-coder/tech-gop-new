@@ -123,7 +123,8 @@ pub fn breadcrumb(path: &str) -> Vec<&'static str> {
         "/maintenance/history" => vec!["Bảo trì", "Lịch sử"],
         "/maintenance/repairs" => vec!["Bảo trì", "Sửa chữa"],
         "/import-export" => vec!["Nhập / Xuất dữ liệu"],
-        "/settings" => vec!["Cài đặt"],
+        // Trùng với tiêu đề trang nên không hiện breadcrumb
+        "/settings" => vec![],
         _ => vec!["Không tìm thấy"],
     }
 }

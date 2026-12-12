@@ -25,9 +25,12 @@ pub fn Breadcrumb() -> impl IntoView {
             .collect_view()
     };
 
+    // Trang không có breadcrumb (ví dụ /settings) thì không vẽ khung rỗng
     view! {
-        <nav class="mb-3 hidden items-center gap-1 text-xs sm:flex" aria-label="Breadcrumb">
-            {crumbs}
-        </nav>
+        <Show when=move || !breadcrumb(&location.pathname.get()).is_empty()>
+            <nav class="mb-3 hidden items-center gap-1 text-xs sm:flex" aria-label="Breadcrumb">
+                {crumbs}
+            </nav>
+        </Show>
     }
 }
