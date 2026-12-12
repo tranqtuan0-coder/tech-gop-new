@@ -244,7 +244,7 @@ Một chiều **sheet → ứng dụng**. Không bao giờ ghi ngược vào she
 
 **Cấu trúc mã**: `parse.rs` (thuần, không database, không mạng; dễ test), `db.rs` (đọc sheet, so với database, ghi), `mod.rs`.
 
-**Sự cố nhãn đã biết, chưa sửa**: trang chi tiết thiết bị gắn nhãn `model_code` là "Mã thiết bị". Sau đồng bộ nó hiện "—", còn `device_code` chưa hiện ở đâu. Cần quyết định nhãn đúng rồi sửa giao diện.
+**Nhãn mã**: người dùng xác nhận giá trị đang hiển thị (`model_code`) là mã tài sản do kế toán quyết định, nên giao diện (bảng, thẻ điện thoại, form, trang chi tiết) gắn nhãn "Mã tài sản". Tên cột trong database (`model_code`) và tiêu đề file xuất/nhập CSV ("MÃ THIẾT BỊ") giữ nguyên để không phá nhập/xuất. `device_code` (cột D của sheet) vẫn chưa hiển thị ở đâu; chưa rõ ý nghĩa nghiệp vụ của nó.
 
 ---
 
@@ -293,5 +293,5 @@ Cập nhật theo lần chạy gần nhất; xem lịch sử commit để biết
 
 - Thêm `.gitattributes` (`migrations/*.sql text eol=lf`) để tránh lỗi checksum migration.
 - Ẩn nút của tính năng đã tắt trên giao diện (hiện chỉ chặn ở server).
-- Sửa nhãn "Mã thiết bị" / hiển thị `device_code` ở trang chi tiết thiết bị.
+- Quyết định có hiển thị `device_code` (cột D của sheet) hay không; nếu có thì đặt nhãn đúng.
 - Nhánh `fix-segmented-wrap` (sửa thanh tab Cài đặt không cuộn được trên điện thoại) chưa merge, chưa có PR.

@@ -103,7 +103,7 @@ pub fn EquipmentTable(data: EquipmentRows, filter: RwSignal<EquipmentFilter>) ->
                                 <dd class="min-w-0 break-words text-slate-300">{location}</dd>
                             </div>
                             <div class="flex gap-1.5">
-                                <dt class="shrink-0 text-slate-500">"Mã:"</dt>
+                                <dt class="shrink-0 text-slate-500">"Mã TS:"</dt>
                                 <dd class="min-w-0 break-words font-mono text-slate-300">{model}</dd>
                             </div>
                             <div class="flex gap-1.5">
@@ -153,7 +153,7 @@ pub fn EquipmentTable(data: EquipmentRows, filter: RwSignal<EquipmentFilter>) ->
                             <SortHeader label="Tên thiết bị" key="name" filter=filter />
                             <SortHeader label="Nhóm" key="group" filter=filter />
                             <SortHeader label="Vị trí" key="location" filter=filter />
-                            <th class="px-4 py-3 text-left font-medium">"Mã thiết bị"</th>
+                            <th class="px-4 py-3 text-left font-medium">"Mã tài sản"</th>
                             <SortHeader label="Tần suất" key="frequency" filter=filter />
                         </tr>
                     </thead>

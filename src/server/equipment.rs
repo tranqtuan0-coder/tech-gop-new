@@ -69,7 +69,7 @@ pub fn normalize(input: &EquipmentInput, creating: bool) -> Result<Normalized, S
     let location = clean_opt(&input.location);
     check_optional("Vị trí", location.as_deref(), 200)?;
     let model_code = clean_opt(&input.model_code);
-    check_optional("Mã thiết bị (model)", model_code.as_deref(), 100)?;
+    check_optional("Mã tài sản", model_code.as_deref(), 100)?;
 
     let (frequency_label, frequency_months) = frequency_from_label(&input.frequency_label).ok_or_else(|| {
         "Tần suất không hợp lệ (ví dụ: 1 tháng, 3 tháng, 6 tháng, 1 năm, Không áp dụng).".to_string()
@@ -122,7 +122,7 @@ pub fn changed_fields(a: &Snapshot, b: &Snapshot) -> Vec<&'static str> {
         changed.push("vị trí");
     }
     if a.model_code != b.model_code {
-        changed.push("mã thiết bị");
+        changed.push("mã tài sản");
     }
     if a.frequency_label != b.frequency_label {
         changed.push("tần suất");

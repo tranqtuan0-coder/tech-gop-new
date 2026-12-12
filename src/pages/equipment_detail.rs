@@ -278,7 +278,7 @@ fn DetailBody(
                 <dl class="divide-y divide-white/5">
                     <InfoRow label="Nhóm" value=group_name />
                     <InfoRow label="Vị trí" value=location.unwrap_or_else(|| "—".to_string()) />
-                    <InfoRow label="Mã thiết bị" value=model_code.unwrap_or_else(|| "—".to_string()) />
+                    <InfoRow label="Mã tài sản" value=model_code.unwrap_or_else(|| "—".to_string()) />
                     <InfoRow label="Loại thiết bị" value=type_label.unwrap_or_else(|| "—".to_string()) />
                     <InfoRow label="Tần suất" value=frequency_label />
                 </dl>
