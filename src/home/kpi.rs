@@ -46,24 +46,24 @@ pub fn kpi_view(kind: KpiKind, d: &DashboardData) -> KpiView {
         },
         KpiKind::MonthDue => {
             let label = format!("CẦN BẢO TRÌ THÁNG {m}/{y}");
-            if !d.annual.has_plan {
+            let p = &d.month_plan;
+            if p.devices_with_frequency == 0 {
                 return KpiView {
                     label,
                     value: None,
-                    empty: format!("Chưa có kế hoạch năm {y}"),
+                    empty: "Chưa có thiết bị nào có tần suất bảo trì".into(),
                     badge: None,
                     figure: Figure::None,
                 };
             }
-            let plan = d.annual.month_devices;
-            let weekly = if d.weekly.month_entries > 0 { d.weekly.month_devices } else { 0 };
-            let tone = if weekly >= plan { Tone::Good } else { Tone::Warn };
+            // Tự tính từ tần suất + lịch sử bảo trì: "đã làm" là ô đã có ngày bảo trì
+            let tone = if p.pending == 0 { Tone::Good } else { Tone::Warn };
             KpiView {
                 label,
-                value: Some(fmt_int(plan)),
+                value: Some(fmt_int(p.devices_in_period)),
                 empty: String::new(),
-                badge: Some((format!("ĐÃ LÊN LỊCH TUẦN: {}", fmt_int(weekly)), tone)),
-                figure: Figure::Bar(ratio(weekly, plan), tone),
+                badge: Some((format!("ĐÃ LÀM: {} / {}", fmt_int(p.done), fmt_int(p.total())), tone)),
+                figure: Figure::Bar(ratio(p.done, p.total()), tone),
             }
         }
         KpiKind::Overdue => {
@@ -163,7 +163,8 @@ fn KpiCard(kind: KpiKind, view: KpiView) -> impl IntoView {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::dashboard::{AnnualStats, ExecutionStats, GroupCount, WeeklyStats};
+    use crate::api::dashboard::{ExecutionStats, GroupCount};
+    use crate::api::plan::PlanStats;
 
     fn sample(has_plan: bool, total: i64) -> DashboardData {
         DashboardData {
@@ -171,8 +172,16 @@ mod tests {
             month: 3,
             equipment_total: 1324,
             groups: vec![GroupCount { name: "A".into(), count: 1 }, GroupCount { name: "B".into(), count: 2 }],
-            annual: AnnualStats { has_plan, year_devices: 10, year_marks: 20, month_devices: if has_plan { 8 } else { 0 } },
-            weekly: WeeklyStats { year_devices: 5, year_entries: 5, month_devices: 6, month_entries: 6 },
+            year_plan: if has_plan {
+                PlanStats { devices_with_frequency: 10, no_history: 1, devices_in_period: 9, done: 12, pending: 8, overdue: 2 }
+            } else {
+                PlanStats::default()
+            },
+            month_plan: if has_plan {
+                PlanStats { devices_with_frequency: 10, no_history: 1, devices_in_period: 8, done: 6, pending: 2, overdue: 1 }
+            } else {
+                PlanStats::default()
+            },
             executions: ExecutionStats { total, completed: if total > 0 { 5 } else { 0 }, open: if total > 0 { 3 } else { 0 }, overdue: if total > 0 { 2 } else { 0 } },
             stale_schedules: 0,
             monthly_plan: vec![1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -191,7 +200,7 @@ mod tests {
         let k2 = kpi_view(KpiKind::MonthDue, &d);
         assert_eq!(k2.label, "CẦN BẢO TRÌ THÁNG 3/2027");
         assert_eq!(k2.value.as_deref(), Some("8"));
-        assert_eq!(k2.badge, Some(("ĐÃ LÊN LỊCH TUẦN: 6".into(), Tone::Warn)));
+        assert_eq!(k2.badge, Some(("ĐÃ LÀM: 6 / 8".into(), Tone::Warn)));
         let k3 = kpi_view(KpiKind::Overdue, &d);
         assert_eq!(k3.value.as_deref(), Some("2"));
         assert_eq!(k3.badge, Some(("CHƯA XONG: 3".into(), Tone::Warn)));

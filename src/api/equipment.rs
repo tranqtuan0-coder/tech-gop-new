@@ -102,20 +102,19 @@ impl MutationResult {
     }
 }
 
-/// Kế hoạch năm của một thiết bị: các tháng có bảo trì (1..=12).
+/// Kế hoạch bảo trì TỰ TÍNH của một thiết bị cho năm hiện tại (xem `server/auto_plan.rs`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct PlanYear {
+pub struct DevicePlan {
     pub year: i32,
-    pub source: String,
-    pub months: Vec<i16>,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct WeekEntry {
-    /// Ví dụ: "Tuần 40/2026 · 28/09 – 04/10/2026"
-    pub label: String,
-    pub source: String,
-    pub form: Option<String>,
+    /// Thiết bị có tần suất bảo trì (số tháng) không? Không có thì không lên kế hoạch.
+    pub has_frequency: bool,
+    /// Ngày bảo trì gần nhất (dd/mm/yyyy) trong Lịch sử bảo trì; None = chưa có dòng nào.
+    pub last_done: Option<String>,
+    /// Kỳ đến hạn tiếp theo sau lần gần nhất (dd/mm/yyyy), kèm `overdue` nếu đã qua.
+    pub next_due: Option<String>,
+    pub overdue: bool,
+    /// 12 ô tháng của `year` (rỗng nếu không có tần suất).
+    pub cells: Vec<crate::api::plan::PlanCell>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -138,8 +137,7 @@ pub struct EquipmentDetail {
     pub model_code: Option<String>,
     pub type_label: Option<String>,
     pub frequency_label: String,
-    pub plans: Vec<PlanYear>,
-    pub weeks: Vec<WeekEntry>,
+    pub plan: DevicePlan,
     pub history: Vec<HistoryEntry>,
 }
 
@@ -321,7 +319,6 @@ pub async fn equipment_filter_options() -> Result<FilterOptions, ServerFnError> 
 /// Trả về `None` nếu không có thiết bị đó (hoặc đã bị ẩn).
 #[server(prefix = "/api/maintenance")]
 pub async fn get_equipment_detail(code: String) -> Result<Option<EquipmentDetail>, ServerFnError> {
-    use chrono::{Duration, NaiveDate};
     use sqlx::types::Uuid;
 
     use crate::api::auth::require_user;
@@ -351,45 +348,34 @@ pub async fn get_equipment_detail(code: String) -> Result<Option<EquipmentDetail
         return Ok(None);
     };
 
-    let plan_rows: Vec<(i32, String, Vec<i16>)> = sqlx::query_as(
-        "SELECT p.year, p.source, \
-                coalesce(array_agg(m.month ORDER BY m.month) FILTER (WHERE m.month IS NOT NULL), ARRAY[]::int2[]) \
-         FROM maintenance_plans p LEFT JOIN plan_months m ON m.plan_id = p.id \
-         WHERE p.equipment_id = $1 \
-         GROUP BY p.id, p.year, p.source ORDER BY p.year DESC",
-    )
-    .bind(id)
-    .fetch_all(pool)
-    .await
-    .map_err(db_error)?;
-    let plans = plan_rows
-        .into_iter()
-        .map(|(year, source, months)| PlanYear { year, source, months })
-        .collect();
-
-    let week_rows: Vec<(i32, i16, NaiveDate, Option<String>, String)> = sqlx::query_as(
-        "SELECT week_year, iso_week, week_start, form, source \
-         FROM maintenance_schedules WHERE equipment_id = $1 ORDER BY week_start",
-    )
-    .bind(id)
-    .fetch_all(pool)
-    .await
-    .map_err(db_error)?;
-    let weeks = week_rows
-        .into_iter()
-        .map(|(year, week, start, form, source)| {
-            let end = start.checked_add_signed(Duration::days(6)).unwrap_or(start);
-            WeekEntry {
-                label: format!(
-                    "Tuần {week}/{year} · {} – {}",
-                    start.format("%d/%m"),
-                    end.format("%d/%m/%Y")
-                ),
-                source,
-                form,
+    // Kế hoạch tự tính cho năm hiện tại (giờ Việt Nam)
+    let today = crate::server::auto_plan::today(pool).await.map_err(db_error)?;
+    let plan = {
+        use crate::server::auto_plan as auto;
+        let year = chrono::Datelike::year(&today);
+        let (from, to) = auto::year_bounds(year).unwrap_or((today, today));
+        match auto::load_one(pool, &code, from, to).await.map_err(db_error)? {
+            None => DevicePlan {
+                year,
+                has_frequency: false,
+                last_done: None,
+                next_due: None,
+                overdue: false,
+                cells: Vec::new(),
+            },
+            Some(device) => {
+                let next = device.last.and_then(|l| auto::next_due(l, device.frequency_months));
+                DevicePlan {
+                    year,
+                    has_frequency: true,
+                    last_done: device.last.map(auto::fmt_full),
+                    next_due: next.map(auto::fmt_full),
+                    overdue: next.is_some_and(|d| d < today),
+                    cells: auto::compute_cells(&device, &auto::month_ranges(year), today),
+                }
             }
-        })
-        .collect();
+        }
+    };
 
     let history_rows: Vec<(String, Option<String>, String, Option<String>)> = sqlx::query_as(
         "SELECT h.action, h.summary, \
@@ -418,8 +404,7 @@ pub async fn get_equipment_detail(code: String) -> Result<Option<EquipmentDetail
         model_code,
         type_label,
         frequency_label,
-        plans,
-        weeks,
+        plan,
         history,
     }))
 }

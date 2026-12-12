@@ -7,6 +7,7 @@ pub mod execution;
 pub mod export;
 pub mod import;
 pub mod monthly;
+pub mod plan;
 pub mod settings;
 pub mod sheet_sources;
 pub mod sheet_sync;

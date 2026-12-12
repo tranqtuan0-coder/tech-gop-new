@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 
 use crate::api::dashboard::{dashboard_data, DashboardData};
-use crate::components::cards::{CardNote, ChartCard, SourceLine, StatCard};
+use crate::components::cards::{CardNote, ChartCard, PlanLines, SourceLine, StatCard};
 use crate::components::charts::{BarChart, GroupDonut};
 use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
 use crate::components::format::fmt_int;
@@ -95,8 +95,8 @@ pub fn DashboardPage() -> impl IntoView {
 fn DashboardBody(data: DashboardData) -> impl IntoView {
     let year = data.year;
     let month = data.month;
-    let a = data.annual.clone();
-    let w = data.weekly.clone();
+    let yp = data.year_plan.clone();
+    let mp = data.month_plan.clone();
     let e = data.executions.clone();
 
     // Ba thẻ thực hiện chỉ có số khi đã có ít nhất một bản ghi thực hiện trong năm
@@ -111,12 +111,8 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
             ) />
         }
     });
-    let marks_note = a.has_plan.then(|| {
-        view! { <CardNote text=format!("Kế hoạch năm: {} lượt bảo trì", fmt_int(a.year_marks)) /> }
-    });
-
     let upcoming = if data.upcoming.is_empty() {
-        view! { <p class="py-10 text-center text-sm text-slate-500">"Không có lịch tuần nào sắp tới."</p> }
+        view! { <p class="py-10 text-center text-sm text-slate-500">"Không có thiết bị nào sắp đến hạn."</p> }
             .into_any()
     } else {
         let rows = data
@@ -166,10 +162,10 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
         view! { <ul class="divide-y divide-white/5">{rows}</ul> }.into_any()
     };
         // Biểu đồ cột chỉ hiện thông báo khi năm đó chưa có kế hoạch năm
-    let chart_message = if a.has_plan {
+    let chart_message = if yp.total() > 0 {
         String::new()
     } else {
-        format!("Chưa có kế hoạch năm {year}")
+        format!("Năm {year} chưa có lượt bảo trì nào (cần thiết bị có tần suất và lịch sử bảo trì)")
     };
         // Lấy sẵn các giá trị dùng trong nhiều thẻ, vì nội dung mỗi thẻ là một hàm `move`
     let equipment_total = data.equipment_total;
@@ -188,19 +184,7 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
                 icon=IconKind::CalendarYear
                 tile_class="bg-blue-400/15 text-blue-300"
             >
-                <SourceLine
-                    source="Theo kế hoạch năm"
-                    value=a.has_plan.then_some(a.year_devices)
-                    empty=format!("Chưa có kế hoạch năm {year}")
-                    unit="thiết bị"
-                />
-                <SourceLine
-                    source="Theo lịch tuần"
-                    value=(w.year_entries > 0).then_some(w.year_devices)
-                    empty=format!("Chưa có lịch tuần năm {year}")
-                    unit="thiết bị"
-                />
-                {marks_note}
+                <PlanLines stats=yp empty="Chưa có thiết bị nào có tần suất bảo trì" />
             </StatCard>
 
             <StatCard
@@ -208,18 +192,7 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
                 icon=IconKind::CalendarMonth
                 tile_class="bg-violet-400/15 text-violet-300"
             >
-                <SourceLine
-                    source="Theo kế hoạch năm"
-                    value=a.has_plan.then_some(a.month_devices)
-                    empty=format!("Chưa có kế hoạch năm {year}")
-                    unit="thiết bị"
-                />
-                <SourceLine
-                    source="Theo lịch tuần"
-                    value=(w.month_entries > 0).then_some(w.month_devices)
-                    empty="Chưa có lịch tuần trong tháng này"
-                    unit="thiết bị"
-                />
+                <PlanLines stats=mp empty="Chưa có thiết bị nào có tần suất bảo trì" />
             </StatCard>
 
             <StatCard label="Công việc đã hoàn thành" icon=IconKind::Check tile_class="bg-emerald-400/15 text-emerald-300">
@@ -240,7 +213,7 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
             <div class="lg:col-span-2">
                 <ChartCard
                     title="Kế hoạch bảo trì theo tháng"
-                    subtitle=format!("Số thiết bị cần bảo trì mỗi tháng · theo kế hoạch năm {year}")
+                    subtitle=format!("Số thiết bị có ngày bảo trì hoặc đến kỳ mỗi tháng · kế hoạch tự tính năm {year}")
                 >
                                                             <BarChart
                         counts=monthly_plan
@@ -255,7 +228,7 @@ fn DashboardBody(data: DashboardData) -> impl IntoView {
         </div>
 
         <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <ChartCard title="Sắp đến hạn" subtitle="Lịch tuần chưa kết thúc, tính từ hôm nay">
+            <ChartCard title="Sắp đến hạn" subtitle="Thiết bị đã quá hạn hoặc đến hạn trong 30 ngày tới">
                 {upcoming}
             </ChartCard>
             <ChartCard title="Hoạt động gần đây" subtitle="Nhập dữ liệu và thay đổi dữ liệu mới nhất">

@@ -92,10 +92,8 @@ Nguồn duy nhất: `src/apps.rs` (`FEATURES`, `FEATURE_FNS`, `FEATURE_ROUTES`).
 | `maintenance.overview` | Tổng quan | Chỉ xem trở lên | `/dashboard`, `/overview` | `dashboard_data` |
 | `maintenance.equipment_view` | Xem thiết bị | Chỉ xem trở lên | `/equipment/*` | `list_equipment`, `equipment_filter_options`, `get_equipment_detail`, `equipment_maintenance_log` |
 | `maintenance.equipment_edit` | Thêm, sửa, ẩn thiết bị | Biên tập viên trở lên | — | `create_equipment`, `update_equipment`, `hide_equipment` |
-| `maintenance.annual_view` | Xem kế hoạch năm | Chỉ xem trở lên | `/maintenance/annual` | `list_annual_plan`, `preview_copy_plan` |
-| `maintenance.annual_edit` | Sửa kế hoạch năm | Biên tập viên trở lên | — | `save_annual_plan`, `copy_annual_plan` |
-| `maintenance.monthly_view` | Xem lịch tháng | Chỉ xem trở lên | `/maintenance/monthly` | `list_monthly_grid`, `month_calendar`, `reconcile_month` |
-| `maintenance.monthly_edit` | Sửa lịch tháng | Biên tập viên trở lên | — | `save_monthly_schedule` |
+| `maintenance.annual_view` | Xem kế hoạch năm | Chỉ xem trở lên | `/maintenance/annual` | `list_annual_plan` |
+| `maintenance.monthly_view` | Xem lịch tháng | Chỉ xem trở lên | `/maintenance/monthly` | `list_monthly_grid`, `month_calendar` |
 | `maintenance.history_view` | Xem lịch sử thực hiện | Chỉ xem trở lên | `/maintenance/history` | `list_executions` |
 | `maintenance.history_edit` | Ghi nhận thực hiện | Biên tập viên trở lên | — | `list_assignees`, `save_execution`, `bulk_update_execution` |
 | `maintenance.repairs` | Sửa chữa | Chỉ xem trở lên | `/maintenance/repairs` | `list_repairs` |
@@ -279,6 +277,19 @@ Một chiều **sheet → ứng dụng**. Không bao giờ ghi ngược vào she
 
 ---
 
+## 9b. Kế hoạch bảo trì tự động (không lưu, tính khi xem)
+
+Kế hoạch năm và Lịch tháng **không còn là dữ liệu nhập tay**. `src/server/auto_plan.rs` tính từ hai nguồn: `equipment.frequency_months` (NULL = không áp dụng/chưa đặt, bị bỏ qua) và `maintenance_log_entries` (khớp `upper(equipment_code) = upper(equipment.code)`).
+
+- `load_devices(pool, search, group, from, to)`: thiết bị đang quản lý có tần suất, kèm ngày bảo trì gần nhất của TOÀN BỘ lịch sử và các ngày nằm trong kỳ xem. `load_one` cho trang chi tiết.
+- `due_dates(last, freq, from, to)`: `last + k × freq` (k ≥ 1), cộng thẳng từ `last` bằng `chrono::Months` nên không lệch ngày cuối tháng (31/01 + 2 tháng = 31/03).
+- `compute_cells(device, ranges, today)`: mỗi khoảng (tháng hoặc tuần ISO) thành `PlanCell::Done` (có ngày bảo trì trong khoảng, hiện ngày gần nhất, `tip` liệt kê hết), `PlanCell::Due { overdue }` (có kỳ đến hạn, chưa làm) hoặc `Empty`. Kỳ cũ hơn ngày gần nhất không được dựng lại.
+- `stats`, `matches_status`, `devices_per_cell`: tổng hợp cho trang, Tổng quan và biểu đồ. Đơn vị "lượt" = ô (thiết bị × tháng hoặc tuần).
+- Kiểu dữ liệu dùng chung nằm ở `src/api/plan.rs` (`PlanCell`, `PlanStats`, mã trạng thái lọc).
+- Hàm server còn lại cho phần này: `list_annual_plan`, `list_monthly_grid`, `month_calendar`, `dashboard_data` (số thẻ, biểu đồ, Sắp đến hạn), `get_equipment_detail` (khung Kế hoạch bảo trì); file xuất `export/annual`, `export/monthly`.
+- Đã XÓA: `save_annual_plan`, `copy_annual_plan`, `preview_copy_plan`, `save_monthly_schedule`, `reconcile_month` và hai tính năng `maintenance.annual_edit`, `maintenance.monthly_edit`. `server/annual.rs`, `server/monthly.rs` bị xóa.
+- Test: 12 test đơn vị trong `auto_plan.rs` (có đúng ví dụ 01/01 + 6 tháng = 01/07) và `tests/auto_plan_pg.rs` (PostgreSQL thật: khớp ID hoa/thường, trùng ngày, thiết bị ẩn, không tần suất, lọc nhóm/tìm kiếm).
+
 ## 10. Chạy test
 
 Yêu cầu: Rust nightly (theo `rust-toolchain.toml`), target `wasm32-unknown-unknown`.
@@ -325,7 +336,8 @@ Cập nhật theo lần chạy gần nhất; xem lịch sử commit để biết
 
 ## 12. Việc còn mở
 
-- Thêm `.gitattributes` (`migrations/*.sql text eol=lf`) để tránh lỗi checksum migration.
+- (Đã xong) `.gitattributes` cho `migrations/*.sql` đã có.
+- Kế hoạch tự tính (mục 9b) chưa thay ba chỗ còn dùng bảng cũ `maintenance_schedules`/`maintenance_executions`: trang Lịch sử `/maintenance/history`, ba thẻ "Công việc hoàn thành / chưa hoàn thành / quá hạn" ở Tổng quan, và nhập kế hoạch/lịch tuần từ CSV ở Nhập / Xuất. Cần quyết định bỏ hay nối với kế hoạch tự tính.
 - Ẩn nút của tính năng đã tắt trên giao diện (hiện chỉ chặn ở server).
 - Quyết định có hiển thị `device_code` (cột D của sheet) hay không; nếu có thì đặt nhãn đúng.
 - Nhánh `fix-segmented-wrap` (sửa thanh tab Cài đặt không cuộn được trên điện thoại) chưa merge, chưa có PR.

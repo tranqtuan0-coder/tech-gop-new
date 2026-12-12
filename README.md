@@ -158,8 +158,8 @@ Lưu ý font: chỉ dùng được font **máy đã có** hoặc font **app đã
 | Nhãn thẻ số 2 | `src/home/kpi.rs` (48) | `"CẦN BẢO TRÌ THÁNG {m}/{y}"` | `"BẢO TRÌ THÁNG {m}/{y}"` (giữ `{m}/{y}`) | Thẻ số 2 (test sẽ báo, xem cảnh báo mục 2) |
 | Nhãn thẻ số 3 | `src/home/kpi.rs` (70) | `"CÔNG VIỆC QUÁ HẠN"` | `"VIỆC TRỄ HẠN"` | Thẻ số 3 |
 | Nhãn thẻ số 4 | `src/home/kpi.rs` (90) | `"TỈ LỆ HOÀN THÀNH NĂM {y}"` | `"HOÀN THÀNH NĂM {y}"` | Thẻ số 4 |
-| Chữ viên so sánh trong thẻ | `src/home/kpi.rs` (40, 65, 85, 104) | `"{} NHÓM"`, `"ĐÃ LÊN LỊCH TUẦN: {}"`, `"CHƯA XONG: {}"`, `"{} / {} VIỆC"` | vd `"{} NHÓM THIẾT BỊ"` (giữ `{}`) | Thẻ số (test có thể báo) |
-| Chữ khi chưa có dữ liệu | `src/home/kpi.rs` (53, 75, 95) | `"Chưa có kế hoạch năm {y}"`, `"Chưa có công việc năm {y}"` | `"Năm {y} chưa có kế hoạch"` | Thẻ số 2–4 khi trống (test có thể báo) |
+| Chữ viên so sánh trong thẻ | `src/home/kpi.rs` (40, 65, 85, 104) | `"{} NHÓM"`, `"ĐÃ LÀM: {} / {}"`, `"CHƯA XONG: {}"`, `"{} / {} VIỆC"` | vd `"{} NHÓM THIẾT BỊ"` (giữ `{}`) | Thẻ số (test có thể báo) |
+| Chữ khi chưa có dữ liệu | `src/home/kpi.rs` (53, 75, 95) | `"Chưa có thiết bị nào có tần suất bảo trì"`, `"Chưa có công việc năm {y}"` | `"Chưa có dữ liệu"` | Thẻ số 2–4 khi trống (test có thể báo) |
 | Tiêu đề / mô tả / dòng đáy 6 ô | `src/home/config.rs` (37–42) | vd `"PHỄU BẢO TRÌ NĂM"`, `"Số thiết bị và tỉ trọng từng nhóm"`, `"SẮP CÓ: TASK-091"` | sửa chữ trong ngoặc kép | Từng ô (đổi dòng đáy thì test có thể báo) |
 | Chữ "SẮP CÓ" giữa ô | `src/home/widgets.rs` (85) | `"SẮP CÓ"` | `"ĐANG XÂY DỰNG"` | 6 ô |
 | Mục menu chính (TRANG CHỦ · BẢO TRÌ · LỊCH · BANQUET · QUẢN TRỊ) | `src/components/nav.rs` (10–14) | `label: "BẢO TRÌ"` | `label: "BẢO DƯỠNG"` (không đổi `href`) | Hàng menu chính ở mọi trang |
@@ -381,6 +381,36 @@ Khi nhắn, gửi kèm: ảnh chụp màn hình, đường dẫn trang (vd `127.
 
 Mọi chỉnh sửa dùng quy trình ở mục 6 (xem kết quả, hoàn tác, giữ lại). Để xem đúng giao diện điện thoại ngay trên máy: mở trang trong Chrome, bấm **F12**, bấm biểu tượng điện thoại / máy tính bảng (Toggle device toolbar) rồi chọn cỡ máy.
 
+## Kế hoạch bảo trì tự động — hướng dẫn sử dụng
+
+**Chức năng.** Kế hoạch năm (`/maintenance/annual`), Lịch tháng (`/maintenance/monthly`), thẻ "Cần bảo trì" ở Tổng quan, mục "Sắp đến hạn" và khung "Kế hoạch bảo trì" ở trang chi tiết thiết bị đều được **tự tính mỗi lần xem**, không nhập tay và không lưu lại. Hai trang chỉ để xem và xuất Excel/CSV (không còn nút Lưu, "Tạo từ năm trước", "Đối soát").
+
+**Quy tắc tính** (code: `src/server/auto_plan.rs`, mọi quy tắc có test):
+1. Chỉ thiết bị đang quản lý **có tần suất bảo trì** (1 tháng, 3 tháng, 6 tháng, 1 năm...) mới được lên kế hoạch. "Không áp dụng" và "Chưa đặt" thì bỏ qua.
+2. Lấy **ngày bảo trì gần nhất** của thiết bị trong Lịch sử bảo trì (dữ liệu đồng bộ từ Google Sheet, khớp theo ID thiết bị, không phân biệt hoa thường). Kỳ đến hạn = ngày gần nhất + 1 × tần suất, + 2 × tần suất... Ví dụ gần nhất 01/01/2026, tần suất 6 tháng: đến hạn 01/07/2026, rồi 01/01/2027.
+3. Mỗi ô (tháng ở Kế hoạch năm, tuần ISO ở Lịch tháng): nếu Lịch sử bảo trì **đã có ngày bảo trì trong ô** thì hiện **ngày đó** (xanh, dd/mm); chưa có mà có kỳ đến hạn rơi vào ô thì hiện **X** (vàng = chưa quá hạn, đỏ = ngày dự kiến đã qua); còn lại để trống.
+4. Kỳ đã quá hạn mà chưa làm thì các kỳ sau cộng dồn theo chuỗi (ngày gần nhất + 1×, 2×, 3×... tần suất), kỳ nào chưa làm đều hiện X.
+5. Thiết bị có tần suất nhưng **chưa có dòng nào** trong Lịch sử bảo trì: không lên lịch, hiện ghi chú "Chưa có lịch sử bảo trì nên chưa tính được kỳ". Bộ lọc Trạng thái có mục "Chưa có lịch sử bảo trì" để tìm các thiết bị này.
+6. Kỳ đến hạn **trước** ngày bảo trì gần nhất không được dựng lại (không có căn cứ), nên quá khứ chỉ hiện những lần bảo trì có thật.
+7. "Quá hạn" = ngày dự kiến nhỏ hơn hôm nay (giờ Việt Nam).
+8. Tuần ISO thuộc tháng chứa ngày thứ Năm của nó, nên một kỳ ngày 02/01 có thể hiện ở tuần 53 của tháng 12 trong Lịch tháng nhưng ở tháng 1 trong Kế hoạch năm.
+
+**Cách dùng.** Để kế hoạch đúng, cần (a) đặt tần suất cho thiết bị (trang Thiết bị → Sửa, hoặc cột TẦN SUẤT BẢO TRÌ trong sheet danh sách thiết bị), (b) đồng bộ sheet Lịch sử bảo trì ở Cài đặt → Nguồn dữ liệu. Bộ lọc ở hai trang: tìm kiếm, nhóm, trạng thái ("Có kỳ chưa làm", "Đã quá hạn", "Chưa có lịch sử bảo trì").
+
+**Cách đổi.**
+
+| Muốn đổi | Sửa ở đâu |
+|---|---|
+| Công thức, cách tính quá hạn, ô trống/X/ngày | `src/server/auto_plan.rs` (hàm `due_dates`, `compute_cells`, `stats`) |
+| Màu ô ngày (xanh), X vàng, X đỏ, chú thích | `src/components/plan_cell.rs` (`PlanCellView`, `PlanLegend`) |
+| Dòng tóm tắt "đã làm / chưa làm / quá hạn" | `src/components/plan_cell.rs` (`PlanSummary`) |
+| Tên mục lọc Trạng thái | `src/pages/annual.rs`, `src/pages/monthly.rs` (mảng `STATUS_OPTIONS`) |
+| Thẻ "Cần bảo trì" ở Tổng quan | `src/components/cards.rs` (`PlanLines`), `src/pages/dashboard.rs` |
+| Mục "Sắp đến hạn" (30 ngày tới) | `src/api/dashboard.rs` (`horizon`) |
+| Nội dung file xuất | `src/server/export/data.rs` (`annual`, `monthly`) |
+
+**Việc không còn dùng nữa.** Bảng `maintenance_plans`, `plan_months`, `maintenance_schedules` vẫn nằm trong database (dữ liệu nhập tay cũ) nhưng không còn hiển thị. Trang **Lịch sử** (`/maintenance/history`, thực hiện theo lịch tuần) và chức năng nhập kế hoạch/lịch tuần từ CSV ở Nhập / Xuất vẫn dùng các bảng cũ đó và chưa đổi.
+
 ## Nguồn dữ liệu (Cài đặt) — hướng dẫn sử dụng
 
 Tab này là nơi **duy nhất** lấy dữ liệu vào ứng dụng, chia hai nhóm: **Google Sheet** (danh sách thiết bị, lịch sử bảo trì, sửa chữa và **lịch Banquet**) và **Mail** (quét hộp thư lấy phiếu lịch tiệc, nút "Quét ngay" và "Quét mail mới (3 ngày gần đây)"). Các trang Lịch và Banquet không còn nút đồng bộ / làm mới, chỉ để xem. Phần dưới nói về nhóm Google Sheet: khai báo các file, kiểm tra ứng dụng đọc được chưa. Chỉ tài khoản **ADMIN** thấy tab này. Ứng dụng **chỉ đọc**, không bao giờ ghi ngược vào sheet. Việc nhập dữ liệu từ sheet vào ứng dụng (đồng bộ) là bước sau (TASK-105); tab này mới là bước khai báo và kiểm tra kết nối.
@@ -454,6 +484,7 @@ Mỗi lần đẩy code thêm một dòng ở **trên cùng** của bảng.
 | Ngày | Task | Màn | Thay đổi nhìn thấy | File chính | Cách kiểm nhanh |
 |---|---|---|---|---|---|
 | 2026-12-12 | — | /settings | Bỏ tiêu đề "Cài đặt" và dòng mô tả ở đầu trang Cài đặt (tên trang đã có ở menu) | `src/pages/settings.rs`, `src/components/settings_sources.rs` | Mở Cài đặt → Nguồn dữ liệu: không còn tiêu đề "Cài đặt" và "Google Sheet", chỉ còn dòng mô tả; nhóm Mail vẫn có tiêu đề để tách nhóm |
+| 2026-12-12 | — | /maintenance/annual, /maintenance/monthly, /dashboard, /equipment/<mã>, file xuất | Kế hoạch năm và Lịch tháng chuyển sang TỰ TÍNH từ tần suất + ngày bảo trì gần nhất trong Lịch sử bảo trì (ô hiện ngày đã làm, X vàng/đỏ cho kỳ chưa làm), chỉ xem; thẻ Tổng quan, Sắp đến hạn, chi tiết thiết bị và file Excel/CSV dùng cùng kết quả; bỏ nút Lưu / Tạo từ năm trước / Đối soát và hai tính năng Sửa kế hoạch năm, Sửa lịch tháng | `src/server/auto_plan.rs`, `src/api/{plan,annual,monthly,dashboard,equipment}.rs`, `src/components/{plan_cell,plan_filters,annual_grid,monthly_grid,cards}.rs`, `src/pages/{annual,monthly,dashboard,equipment_detail}.rs`, `src/server/export/data.rs`, `src/apps.rs` | Mở Kế hoạch năm: mỗi thiết bị có tần suất một dòng, ô ngày xanh hoặc X; mở Lịch tháng; Tổng quan hiện thẻ Đã thực hiện / Chưa thực hiện |
 | 2026-12-12 | — | mọi hộp thoại (Thêm nguồn, Sửa...), /settings | Sửa lỗi hộp thoại và thanh nổi nằm ngoài màn hình (bị tính theo khung trang cao thay vì màn hình): bỏ `backdrop-blur` của khung trang và đổi hiệu ứng `fade-up` sang `backwards`; trang Cài đặt không còn dòng breadcrumb "Cài đặt" trùng tiêu đề | `src/components/layout.rs`, `src/components/{nav,breadcrumb}.rs`, `style/tailwind.css` | Mở Cài đặt → Nguồn dữ liệu → + Thêm nguồn khi đã cuộn xuống: hộp nằm giữa màn hình |
 | 2026-12-12 | — | QUẢN TRỊ, /settings, /events, /events/banquet | Thanh tab Cài đặt lên hàng menu con dưới QUẢN TRỊ (chọn tab bằng `?tab=`); tab "Nguồn Google Sheet" đổi tên **Nguồn dữ liệu**, chia nhóm Google Sheet và Mail; Lịch Banquet thành một nguồn Google Sheet quản lý như thiết bị, đồng bộ có hộp xem trước (migration 0013); quét mail chuyển vào nhóm Mail; bỏ nút ⟳ LÀM MỚI ở Lịch và ⟳ ĐỒNG BỘ ở Banquet; `/events/admin` chuyển về Cài đặt; chỉ còn một vòng tròn tải | `src/pages/settings.rs`, `src/components/{nav,app_header,settings_sources,settings_mail,settings_sheets,sheet_sync_modal,slow_hint}.rs`, `src/event_visual/{app,api}.rs`, `src/event_visual/server/banquet.rs`, `migrations/0013_banquet_source.sql` | Đăng nhập ADMIN → QUẢN TRỊ: hàng tab dưới menu; Nguồn dữ liệu có nhóm Google Sheet (thẻ Lịch Banquet) và Mail; /events và /events/banquet không còn nút đồng bộ |
 | 2026-12-12 | — | mọi trang, nhất là điện thoại | Trang chủ `/` lại là Tổng quan, hub ứng dụng ở `/apps`; điện thoại có thanh ngang ở dòng cuối với nút dropdown chọn ứng dụng + mục con vuốt ngang; bỏ "Kỳ" và ô chọn năm khỏi thanh trên (mặc định năm hiện tại, ô "Năm" riêng ở từng trang cần năm); tiêu đề trang gọn; trang Thiết bị dạng thẻ; vòng tròn tải góc phải dưới; thanh tab Cài đặt kéo ngang; nhãn "Mã tài sản" | `src/components/{app_header,nav,icons,year_select,segmented,page,layout,equipment_table,equipment_form,slow_hint}.rs`, `src/pages/equipment_detail.rs`, `src/state.rs`, `src/app.rs`, `style/tailwind.css` | Chrome F12 → chế độ điện thoại (390 px): thanh dưới có nút ứng dụng, không tràn ngang; máy tính: không thấy thanh dưới |

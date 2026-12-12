@@ -2,7 +2,7 @@ use leptos::prelude::*;
 use leptos_router::hooks::{use_navigate, use_params_map};
 
 use crate::api::equipment::{
-    equipment_filter_options, get_equipment_detail, hide_equipment, source_label, EquipmentDetail,
+    equipment_filter_options, get_equipment_detail, hide_equipment, EquipmentDetail,
     EquipmentInput, FilterOptions,
 };
 use crate::components::cards::ChartCard;
@@ -10,6 +10,7 @@ use crate::components::equipment_form::{EquipmentFormModal, FormMode};
 use crate::components::equipment_table::{ErrorNotice, TableSkeleton};
 use crate::components::icons::{Icon, IconKind};
 use crate::components::maintenance_log_card::MaintenanceLogCard;
+use crate::components::plan_cell::{PlanCellView, PlanLegend};
 use crate::components::modal::Modal;
 use crate::components::toast::Toasts;
 use crate::state::UserContext;
@@ -109,8 +110,7 @@ fn DetailBody(
         model_code,
         type_label,
         frequency_label,
-        plans,
-        weeks,
+        plan,
         history,
     } = detail;
 
@@ -153,61 +153,49 @@ fn DetailBody(
         }
     });
 
-    // ---- Kế hoạch năm ----
-    let plans_view = if plans.is_empty() {
-        view! { <p class="py-6 text-center text-sm text-slate-500">"Chưa có kế hoạch năm nào cho thiết bị này."</p> }
-            .into_any()
+    // ---- Kế hoạch bảo trì tự tính ----
+    let plan_view = if !plan.has_frequency {
+        view! {
+            <p class="py-6 text-center text-sm text-slate-500">
+                "Thiết bị chưa có tần suất bảo trì (1 tháng, 6 tháng, 1 năm...) nên không lên kế hoạch."
+            </p>
+        }
+        .into_any()
     } else {
-        let blocks = plans
+        let year = plan.year;
+        let last_text = plan.last_done.clone();
+        let next_text = plan.next_due.clone();
+        let overdue = plan.overdue;
+        let chips = plan
+            .cells
             .into_iter()
-            .map(|plan| {
-                let chips = (1..=12i16)
-                    .map(|m| {
-                        let class = if plan.months.contains(&m) {
-                            "flex h-9 items-center justify-center rounded-lg bg-cyan-400 text-xs font-semibold text-slate-950"
-                        } else {
-                            "flex h-9 items-center justify-center rounded-lg bg-white/5 text-xs text-slate-500"
-                        };
-                        view! { <span class=class>{format!("T{m}")}</span> }
-                    })
-                    .collect_view();
-                let title = format!("Năm {}", plan.year);
-                let meta = format!("{} · {} lượt bảo trì", source_label(&plan.source), plan.months.len());
+            .enumerate()
+            .map(|(i, cell)| {
                 view! {
-                    <div class="py-4 first:pt-0 last:pb-0">
-                        <div class="mb-3 flex items-baseline justify-between gap-3">
-                            <p class="text-sm font-semibold text-white">{title}</p>
-                            <p class="text-xs text-slate-500">{meta}</p>
-                        </div>
-                        <div class="grid grid-cols-6 gap-2 sm:grid-cols-12">{chips}</div>
+                    <div class="flex flex-col items-center gap-1">
+                        <span class="text-[10px] text-slate-500">{format!("T{}", i + 1)}</span>
+                        <PlanCellView cell=cell />
                     </div>
                 }
             })
             .collect_view();
-        view! { <div class="divide-y divide-white/5">{blocks}</div> }.into_any()
-    };
-
-    // ---- Lịch tuần ----
-    let weeks_view = if weeks.is_empty() {
-        view! { <p class="py-6 text-center text-sm text-slate-500">"Chưa có lịch tuần nào cho thiết bị này."</p> }
-            .into_any()
-    } else {
-        let rows = weeks
-            .into_iter()
-            .map(|w| {
-                let meta = match &w.form {
-                    Some(form) => format!("{} · {form}", source_label(&w.source)),
-                    None => source_label(&w.source).to_string(),
-                };
-                view! {
-                    <li class="flex items-center justify-between gap-3 py-3">
-                        <span class="text-sm text-slate-100">{w.label}</span>
-                        <span class="text-xs text-slate-500">{meta}</span>
-                    </li>
-                }
-            })
-            .collect_view();
-        view! { <ul class="divide-y divide-white/5">{rows}</ul> }.into_any()
+        view! {
+            <dl class="mb-4 divide-y divide-white/5">
+                <InfoRow label="Bảo trì gần nhất" value=last_text.unwrap_or_else(|| "Chưa có trong Lịch sử bảo trì".to_string()) />
+                <InfoRow
+                    label="Kỳ tiếp theo"
+                    value=match next_text {
+                        Some(d) if overdue => format!("{d} (đã quá hạn)"),
+                        Some(d) => d,
+                        None => "Chưa tính được (chưa có lịch sử bảo trì)".to_string(),
+                    }
+                />
+            </dl>
+            <p class="mb-2 text-xs text-slate-400">{format!("Năm {year}")}</p>
+            <div class="mb-3 grid grid-cols-6 gap-2 sm:grid-cols-12">{chips}</div>
+            <PlanLegend />
+        }
+        .into_any()
     };
 
     // ---- Lịch sử thay đổi ----
@@ -284,8 +272,8 @@ fn DetailBody(
                 </dl>
             </ChartCard>
             <div class="lg:col-span-2">
-                <ChartCard title="Kế hoạch năm" subtitle="Các tháng có bảo trì theo từng năm">
-                    {plans_view}
+                <ChartCard title="Kế hoạch bảo trì" subtitle="Tự tính từ tần suất và ngày bảo trì gần nhất">
+                    {plan_view}
                 </ChartCard>
             </div>
         </div>
@@ -296,10 +284,7 @@ fn DetailBody(
             </ChartCard>
         </div>
 
-        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <ChartCard title="Lịch tuần" subtitle="Tuần theo chuẩn ISO 8601">
-                {weeks_view}
-            </ChartCard>
+        <div class="mt-4">
             <ChartCard title="Lịch sử thay đổi" subtitle="20 thay đổi gần nhất của thiết bị này">
                 {history_view}
             </ChartCard>

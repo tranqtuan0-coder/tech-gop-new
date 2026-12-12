@@ -1,55 +1,24 @@
 use leptos::prelude::*;
 
-use super::annual_grid::MonthCell;
 use super::format::fmt_int;
-use crate::api::annual::Edits;
+use super::plan_cell::{PlanCellView, PlanLegend, PlanSummary};
 use crate::api::monthly::{CalendarData, CalendarWeek, MonthlyFilter, MonthlyGrid, MonthlyRow};
 
 const WEEKDAYS: [&str; 7] = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
 
 #[component]
-fn MonthlyRowView(
-    row: MonthlyRow,
-    week_nums: Vec<i16>,
-    edits: RwSignal<Edits>,
-    can_edit: bool,
-) -> impl IntoView {
-    let MonthlyRow { id, code, name, group_name, weeks } = row;
+fn MonthlyRowView(row: MonthlyRow) -> impl IntoView {
+    let MonthlyRow { code, name, group_name, frequency_label, cells, .. } = row;
     let href = format!("/equipment/{code}");
     let name_title = name.clone();
 
-    let cells = week_nums
+    let cells = cells
         .into_iter()
-        .map(|w| {
-            view! {
-                <MonthCell
-                    id=id.clone()
-                    code=code.clone()
-                    version=0
-                    original=weeks.clone()
-                    month=w
-                    edits=edits
-                    can_edit=can_edit
-                    label="Tuần"
-                />
-            }
-        })
+        .map(|cell| view! { <td class="px-1 py-2 text-center"><PlanCellView cell=cell /></td> })
         .collect_view();
 
-    // Hàng đang có thay đổi chưa lưu?
-    let edited = {
-        let key = id.clone();
-        Memo::new(move |_| edits.with(|e| e.contains_key(&key)))
-    };
-
     view! {
-        <tr class=move || {
-            if edited.get() {
-                "border-t border-white/5 bg-amber-400/[0.05]"
-            } else {
-                "border-t border-white/5 transition hover:bg-white/[0.03]"
-            }
-        }>
+        <tr class="border-t border-white/5 transition hover:bg-white/[0.03]">
             <td class="sticky left-0 z-10 whitespace-nowrap bg-slate-900 px-3 py-2 font-mono text-xs">
                 <a href=href class="text-cyan-300 hover:text-cyan-200">{code}</a>
             </td>
@@ -59,45 +28,24 @@ fn MonthlyRowView(
             <td class="whitespace-nowrap px-3 py-2">
                 <span class="rounded-full bg-white/5 px-2.5 py-1 text-xs text-slate-300">{group_name}</span>
             </td>
+            <td class="whitespace-nowrap px-3 py-2 text-xs text-slate-300">{frequency_label}</td>
             {cells}
         </tr>
     }
 }
 
 #[component]
-pub fn MonthlyGridTable(
-    data: MonthlyGrid,
-    edits: RwSignal<Edits>,
-    can_edit: bool,
-    filter: RwSignal<MonthlyFilter>,
-) -> impl IntoView {
+pub fn MonthlyGridTable(data: MonthlyGrid, filter: RwSignal<MonthlyFilter>) -> impl IntoView {
     let total_pages = data.total_pages();
-    let MonthlyGrid {
-        year,
-        month,
-        weeks,
-        items,
-        total,
-        page,
-        page_size,
-        entries_total,
-        devices_scheduled,
-    } = data;
+    let MonthlyGrid { year, month, weeks, items, total, page, page_size, stats } = data;
 
     let first = if items.is_empty() { 0 } else { (page - 1) * page_size + 1 };
     let last = if items.is_empty() { 0 } else { first + items.len() as i64 - 1 };
     let at_first = page <= 1;
     let at_last = page >= total_pages;
     let empty = items.is_empty();
-    let scope_all = filter.with_untracked(|f| f.scope_all);
+    let lead = format!("Tháng {month}/{year}: {} thiết bị đến kỳ hoặc đã bảo trì", fmt_int(stats.devices_in_period));
 
-    let summary = format!(
-        "Tháng {month}/{year}: {} lịch tuần của {} thiết bị",
-        fmt_int(entries_total),
-        fmt_int(devices_scheduled)
-    );
-
-    let week_nums: Vec<i16> = weeks.iter().map(|w| w.week).collect();
     let headers = weeks
         .iter()
         .map(|w| {
@@ -113,21 +61,21 @@ pub fn MonthlyGridTable(
         .collect_view();
     let rows = items
         .into_iter()
-        .map(|row| {
-            view! { <MonthlyRowView row=row week_nums=week_nums.clone() edits=edits can_edit=can_edit /> }
-        })
+        .map(|row| view! { <MonthlyRowView row=row /> })
         .collect_view();
 
     view! {
-        <p class="mb-3 text-sm text-slate-300">{summary}</p>
+        <PlanSummary lead=lead stats=stats />
+        <PlanLegend />
         <div class="overflow-hidden rounded-2xl border border-white/10 bg-slate-900/60">
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[44rem] text-sm">
+                <table class="w-full min-w-[48rem] text-sm">
                     <thead class="bg-white/[0.03] text-xs uppercase tracking-wide text-slate-400">
                         <tr>
                             <th class="sticky left-0 z-10 bg-slate-900 px-3 py-3 text-left font-medium">"ID"</th>
                             <th class="px-3 py-3 text-left font-medium">"Tên thiết bị"</th>
                             <th class="px-3 py-3 text-left font-medium">"Nhóm"</th>
+                            <th class="px-3 py-3 text-left font-medium">"Tần suất"</th>
                             {headers}
                         </tr>
                     </thead>
@@ -138,17 +86,8 @@ pub fn MonthlyGridTable(
             {empty.then(|| view! {
                 <div class="px-4 py-14 text-center">
                     <p class="text-sm text-slate-300">
-                        {if scope_all {
-                            "Không có thiết bị nào phù hợp với bộ lọc."
-                        } else {
-                            "Không có thiết bị nào có lịch trong tháng này (hoặc không khớp bộ lọc)."
-                        }}
+                        "Không có thiết bị nào đến kỳ hoặc đã bảo trì trong tháng này (hoặc không khớp bộ lọc)."
                     </p>
-                    {(!scope_all).then(|| view! {
-                        <p class="mt-1 text-xs text-slate-500">
-                            "Muốn thêm lịch cho thiết bị khác: chọn \"Tất cả thiết bị\" ở bộ lọc rồi tìm thiết bị cần thêm."
-                        </p>
-                    })}
                 </div>
             })}
 
@@ -209,7 +148,7 @@ pub fn CalendarBoard(data: CalendarData) -> impl IntoView {
                 .collect_view();
 
             let body = if entries.is_empty() {
-                view! { <p class="py-6 text-center text-sm text-slate-500">"Không có lịch"</p> }.into_any()
+                view! { <p class="py-6 text-center text-sm text-slate-500">"Không có thiết bị đến kỳ"</p> }.into_any()
             } else {
                 let chips = entries
                     .into_iter()
@@ -223,7 +162,8 @@ pub fn CalendarBoard(data: CalendarData) -> impl IntoView {
                                 class="flex min-w-0 items-center gap-2 rounded-lg bg-white/5 px-2.5 py-1.5 text-xs transition hover:bg-white/10"
                             >
                                 <span class="shrink-0 font-mono text-cyan-300">{e.code}</span>
-                                <span class="truncate text-slate-300">{e.name}</span>
+                                <span class="min-w-0 flex-1 truncate text-slate-300">{e.name}</span>
+                                <PlanCellView cell=e.cell />
                             </a>
                         }
                     })
@@ -255,7 +195,7 @@ pub fn CalendarBoard(data: CalendarData) -> impl IntoView {
         <div class="space-y-4" aria-label=format!("Lịch tháng {month}/{year}")>{cards}</div>
         {truncated.then(|| view! {
             <p class="mt-3 text-xs text-amber-300">
-                "Có nhiều lịch hơn mức hiển thị được. Hãy dùng ô tìm kiếm hoặc bộ lọc nhóm để thu hẹp."
+                "Có nhiều dòng hơn mức hiển thị được. Hãy dùng ô tìm kiếm hoặc bộ lọc nhóm để thu hẹp."
             </p>
         })}
     }
